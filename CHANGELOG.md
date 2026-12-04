@@ -10,6 +10,23 @@ that line's history, with one catch: it does not diff merge commits, and
 Tags exist from v0.65.0 on, and versions promise each other nothing. The only
 promise is that your task files stay readable, because they are markdown.
 
+## 0.72.0 - 2026-12-04
+
+The plan: what is intended, in windows of time, next to tasks (what the
+work is) and the timeline (what happened). A plan item is one line - a
+ticket, a merge request, a meeting, a pm task - standing on a day, a week, a
+month, a named window or `later`, per project in `.plan/plan.yaml`. `pm
+plan` prints the week as a matrix (a row per item, a column per day, then
+`week` and `later`) for one project or all of them, with the open items
+from earlier weeks in their own block until each is moved or dropped;
+nothing rolls over by itself. Named windows (a sprint, "Week 4") are a
+`plan: windows:` list in project.yaml, edited with `pm plan window`. Over
+MCP: `pm_plan_list`, `pm_plan_add`, `pm_plan_update`, and a `plan` block in
+`pm_context`. The board's `T` opens the same matrix with a cursor. The old
+plan of the day is replaced: today's focus (the board's star, the attention
+queue's `focus` section, `/api/focus`) is derived from the plan items
+standing on today, and `focus.yaml` is no longer read.
+
 ## 0.71.0 - 2026-10-13
 
 Seven fixes out of an independent code review, each with the test that

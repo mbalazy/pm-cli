@@ -167,14 +167,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.currentView == viewArchive {
 			return m.updateArchive(msg)
 		}
-		if m.currentView == viewFocus {
-			return m.updateFocus(msg)
-		}
 		if m.currentView == viewRuns {
 			return m.updateRuns(msg)
 		}
 		if m.currentView == viewReport {
 			return m.updateReportView(msg)
+		}
+		if m.currentView == viewPlan {
+			return m.updatePlan(msg)
 		}
 		if m.adding {
 			return m.updateAdd(msg)

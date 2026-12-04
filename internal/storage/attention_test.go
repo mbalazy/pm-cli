@@ -258,7 +258,7 @@ func TestAttentionStuckProjects(t *testing.T) {
 
 	// Putting idle's doing task on focus lifts rule two.
 	store := attentionStore(t)
-	if err := WriteFocusPlan(store.Root, FocusPlan{Date: attentionNow.Format("2006-01-02"), Tasks: []string{"idle-1"}}); err != nil {
+	if _, err := TogglePlanToday(store, "idle", "idle-1", attentionNow); err != nil {
 		t.Fatal(err)
 	}
 	a = build(t, store, "", AttentionOptions{})
@@ -270,16 +270,24 @@ func TestAttentionStuckProjects(t *testing.T) {
 	}
 }
 
-func TestAttentionFocusStalePlanCarriesOver(t *testing.T) {
+// Focus is today's plan: a task planned for an earlier day is not on it, and
+// neither is a task that is already done.
+func TestAttentionFocusIsTodaysPlan(t *testing.T) {
 	store := attentionStore(t)
-	// Yesterday's plan: a live task, a done task (dropped), a vanished id (dropped).
 	attentionTask(t, store, "solo", TaskMeta{ID: "solo-9", Title: "done", Status: StatusDone, Created: dateAgo(1), Updated: stampAgo(time.Hour)})
-	if err := WriteFocusPlan(store.Root, FocusPlan{Date: dateAgo(1), Tasks: []string{"solo-4", "solo-9", "ghost"}}); err != nil {
+	if _, err := TogglePlanToday(store, "solo", "solo-4", attentionNow); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := TogglePlanToday(store, "solo", "solo-9", attentionNow); err != nil {
+		t.Fatal(err)
+	}
+	// Yesterday's item for another task: not today's focus.
+	if _, err := TogglePlanToday(store, "idle", "idle-1", attentionNow.AddDate(0, 0, -1)); err != nil {
 		t.Fatal(err)
 	}
 	a := build(t, store, "", AttentionOptions{})
 	rows := a.Section(SectionFocus).Rows
-	if len(rows) != 1 || rows[0].TaskID != "solo-4" || !has(rows[0].Flags, FlagStale) || !strings.Contains(rows[0].Reason, dateAgo(1)) {
+	if len(rows) != 1 || rows[0].TaskID != "solo-4" || has(rows[0].Flags, FlagStale) || rows[0].Reason != "on today's plan" {
 		t.Fatalf("focus = %+v", rows)
 	}
 }

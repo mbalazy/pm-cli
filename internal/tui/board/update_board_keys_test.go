@@ -418,21 +418,21 @@ func TestUpdateBoardKeys(t *testing.T) {
 					t.Errorf("confirm = %q %q finish = %v", m.confirmAction, m.confirmTaskID, m.confirmRunFinish)
 				}
 			}},
-		{"t adds the task to focus", nil, []tea.KeyMsg{keyRunes('t')},
+		{"t puts the task on today's plan", nil, []tea.KeyMsg{keyRunes('t')},
 			func(t *testing.T, m Model, cmd tea.Cmd) {
-				if !m.focusPlan.Contains("acme-1") || m.toastMsg != "Added to focus" || !m.focusSet["acme-1"] {
+				if !m.focusPlan.Contains("acme-1") || m.toastMsg != "On today's plan" || !m.focusSet["acme-1"] {
 					t.Errorf("focus = %+v toast = %q", m.focusPlan, m.toastMsg)
 				}
 			}},
 		{"t twice removes it again", nil, []tea.KeyMsg{keyRunes('t'), keyRunes('t')},
 			func(t *testing.T, m Model, cmd tea.Cmd) {
-				if m.focusPlan.Contains("acme-1") || m.toastMsg != "Removed from focus" {
+				if m.focusPlan.Contains("acme-1") || m.toastMsg != "Off today's plan" || m.focusSet["acme-1"] {
 					t.Errorf("focus = %+v toast = %q", m.focusPlan, m.toastMsg)
 				}
 			}},
-		{"T opens the focus view", nil, []tea.KeyMsg{keyRunes('T')},
+		{"T opens the plan view", nil, []tea.KeyMsg{keyRunes('T')},
 			func(t *testing.T, m Model, cmd tea.Cmd) {
-				if m.currentView != viewFocus || m.focusCursor != 0 {
+				if m.currentView != viewPlan || m.planData == nil || m.planPrevView != viewBoard {
 					t.Errorf("view = %v", m.currentView)
 				}
 			}},

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -1114,7 +1115,9 @@ func TestE2EContextRollupIsCompressed(t *testing.T) {
 	}
 
 	// A focus plan pointing at a fat-brief task.
-	storage.WriteFocusPlan(store.Root, storage.FocusPlan{Date: storage.Today(), Tasks: []string{"t-10"}})
+	if _, err := storage.TogglePlanToday(store, "test", "t-10", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 
 	sess := startMCP(t, store)
 	text, isErr := call(t, sess, "pm_context", map[string]any{"project": "test"})

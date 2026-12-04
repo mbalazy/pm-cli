@@ -17,8 +17,7 @@ Three invariants hold for everything below:
 | path | writer | content |
 |---|---|---|
 | `config.yaml` | `pm config`, the cockpit settings screen, or by hand | global config: `remotes`, `cockpit` (see config.yaml below) |
-| `focus.yaml` | the board (`t`), the cockpit, `pm today` reads it | `{date, tasks[]}` - today's focus plan |
-| `daily.yaml` | legacy; read as a fallback, deleted after the first successful `focus.yaml` write | |
+| `focus.yaml`, `daily.yaml` | nobody - legacy files of the old plan of the day, no longer read or written | today's focus is derived from the projects' plans (below) |
 | `tui-config.yaml` | the board's project picker | `{hidden_projects[], project_order[]}` - UI state, never a fact about a project |
 | `.cockpit/dismissed.json` | the cockpit's dismiss action | `{rows: {"<section>\|<project>\|<id>\|<since>": "<RFC3339>"}}` |
 | `.cockpit/changes/state.json`, `prs.json`, `<YYYY-MM-DD>.jsonl` | the change feed (`pm serve`) | feed cache; the attention queue reads its digest |
@@ -257,7 +256,7 @@ The settings screen writes through `service.UpdateSettings`, which adds a floor 
 
 ## The attention queue
 
-`storage.BuildAttention` (`internal/storage/attention.go`) computes one cross-project queue of what needs the human, from local files only: the tasks of non-archived projects, `.executor/` run-states and claims, `focus.yaml`, `group`, and the `cockpit:` block. The change feed's digest is handed in by the caller, never fetched. Three surfaces read the same value: `pm today`, `/api/attention`, and the `attention` block of `pm_context`.
+`storage.BuildAttention` (`internal/storage/attention.go`) computes one cross-project queue of what needs the human, from local files only: the tasks of non-archived projects, `.executor/` run-states and claims, the projects' plans (for today's focus), `group`, and the `cockpit:` block. The change feed's digest is handed in by the caller, never fetched. Three surfaces read the same value: `pm today`, `/api/attention`, and the `attention` block of `pm_context`.
 
 Sections, in display order. A section switched off in `cockpit.sections` is not emitted.
 
@@ -266,7 +265,7 @@ Sections, in display order. A section switched off in `cockpit.sections` is not 
 | `needs_me` | trackers only, skipping ones the human closed (`done` / `archived`). Ranks worst first: run failed or crashed; acceptance failed or crashed; open visual claims; landed with no acceptance; acceptance partial; live claim | rank, then oldest first |
 | `solo_reports` | a solo shift closed within 14 days that left a report | age ascending |
 | `landed_no_pr` | a task on a landing status whose parent was accepted, with no `links.pr` | age descending |
-| `focus` | today's plan in plan order; a row carried over from an older plan carries `stale_plan` | plan order |
+| `focus` | the tasks on today's plan (`storage.PlanFocus`), still open | plan order |
 | `in_progress` | live run-states and live acceptances (running, pid alive) | age descending |
 | `waiting` | every `waiting` task; no `waiting_for` = `no_reason` (an alarm); older than `waiting_highlight_days` = `highlight`. Age from `status_changed` only; empty = `age_seconds: null` | oldest first, unknown last |
 | `changes` | up to 5 feed rows; `total` is the feed's own count; no feed = a note | feed order |
@@ -291,6 +290,8 @@ Sections, in display order. A section switched off in `cockpit.sections` is not 
 - Partial `project.yaml` edits go through `Store.MutateProject`, which locks, re-reads and merges.
 - If the lock cannot be taken, pm warns on stderr before any unlocked write.
 
-## Focus plan
+## Focus: today's plan
 
-`<root>/focus.yaml` = `{date, tasks[]}` (`internal/storage/focus.go`). A missing file is fine; an unparsable one is an error. `Cleanup` drops ids that vanished or reached `done` / `archived`; the plan is stale when its date is not today. `pm_context` shows the plan only for today and only its still-open tasks, briefs one-lined. The board toggles a task with `t` and lists the plan under `T`; the cockpit's Today screen and `pm today` show it as the `focus` section.
+"Focus" is what the surfaces older than the plan call today's tasks: the attention queue's `focus` section, `pm_context`'s `focus_tasks`, the cockpit's `/api/focus`, the ★ on a board card. It is DERIVED (`storage.PlanFocus`, `internal/storage/focus.go`): the ids of the tasks linked from the open [plan](plan.md) items standing on today, across every active project, in the plan view's order. A plan item that is not a task (a meeting, a ticket) stands on today too, but only in the plan's own views.
+
+`t` on the board and in the cockpit is `storage.TogglePlanToday`: on = an open item already linked to the task moves to today, else a bare task-linked item is added; off = the item returns to "this week, no day", and a bare link made the same day is removed, so toggling twice leaves no trace. There is no stale day to carry over: an open item on an earlier day of the week stays on that day in the matrix, and one from an earlier week stands in "From earlier weeks".

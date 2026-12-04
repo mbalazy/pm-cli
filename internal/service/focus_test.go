@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 )
@@ -12,14 +13,14 @@ import (
 func TestToggleFocus(t *testing.T) {
 	store := newTestStore(t)
 	ids := func() []string {
-		fp, err := storage.ReadFocusPlan(store.RootDir())
+		fp, err := storage.PlanFocus(store, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
 		return fp.Tasks
 	}
 
-	t.Run("adds, then removes, and stamps today on a fresh plan", func(t *testing.T) {
+	t.Run("adds, then removes, leaving no item behind", func(t *testing.T) {
 		res, err := ToggleFocus(store, ToggleFocusInput{TaskID: "t-1"})
 		if err != nil {
 			t.Fatal(err)
@@ -51,10 +52,8 @@ func TestToggleFocus(t *testing.T) {
 			t.Fatalf("a refused toggle must write nothing: %v", got)
 		}
 	})
-	t.Run("a stale plan is carried over: cleaned and re-dated before the toggle", func(t *testing.T) {
-		// t-1 is the fixture's only task: it survives the cleanup, gone-9
-		// does not, and the toggle then REMOVES t-1 (it was on the plan).
-		stale := "date: 2020-01-01\ntasks:\n  - t-1\n  - gone-9\n"
+	t.Run("an old focus.yaml is no longer read", func(t *testing.T) {
+		stale := "date: 2020-01-01\ntasks:\n  - t-1\n"
 		if err := os.WriteFile(filepath.Join(store.RootDir(), "focus.yaml"), []byte(stale), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -62,14 +61,28 @@ func TestToggleFocus(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Date != storage.Today() {
-			t.Fatalf("date = %q", res.Date)
+		if !res.Focused || res.Date != storage.Today() || len(res.TaskIDs) != 1 {
+			t.Fatalf("the toggle works off the plan, not the old file: %+v", res)
 		}
-		if res.Focused {
-			t.Fatalf("t-1 was on the stale plan, the toggle must take it off: %+v", res)
+	})
+	t.Run("an item already planned for another window moves to today, and back to the week", func(t *testing.T) {
+		store := newTestStore(t)
+		if _, err := PlanAdd(store, PlanAddInput{Project: "test", Text: "the big one", Task: "t-1", When: "later"}); err != nil {
+			t.Fatal(err)
 		}
-		if got := ids(); len(got) != 0 {
-			t.Fatalf("plan = %v (gone-9 dropped by the cleanup, t-1 by the toggle)", got)
+		if res, err := ToggleFocus(store, ToggleFocusInput{TaskID: "t-1"}); err != nil || !res.Focused {
+			t.Fatalf("on: %v %+v", err, res)
+		}
+		pf, _ := storage.ReadPlan(store.ProjectDir("test"))
+		if len(pf.Items) != 1 || pf.Items[0].When != storage.Today() {
+			t.Fatalf("the existing item is moved, not doubled: %+v", pf.Items)
+		}
+		if res, err := ToggleFocus(store, ToggleFocusInput{TaskID: "t-1"}); err != nil || res.Focused {
+			t.Fatalf("off: %v %+v", err, res)
+		}
+		pf, _ = storage.ReadPlan(store.ProjectDir("test"))
+		if len(pf.Items) != 1 || pf.Items[0].When != storage.PlanWeekString(time.Now()) {
+			t.Fatalf("an item with its own text goes back to the week: %+v", pf.Items)
 		}
 	})
 }

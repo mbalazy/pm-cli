@@ -211,7 +211,7 @@ func TestPMSource(t *testing.T) {
 	if err := storage.WriteRunState(dir, &storage.RunState{TaskID: "a-4", Project: "alpha", Kind: storage.RunKindFinish, Status: storage.RunStatusDone, PID: 1, Started: at(20 * time.Minute), Updated: at(10 * time.Minute), Subs: []storage.SubRun{{ID: "a-4", Status: "partial", VisualClaimsOpen: 3}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := storage.WriteFocusPlan(store.Root, storage.FocusPlan{Date: now.Format("2006-01-02"), Tasks: []string{"a-1"}}); err != nil {
+	if _, err := storage.TogglePlanToday(store, "alpha", "a-1", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 

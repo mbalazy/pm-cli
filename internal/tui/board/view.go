@@ -22,14 +22,14 @@ func (m Model) View() string {
 		return m.viewDetail()
 	case viewArchive:
 		return m.viewArchive()
-	case viewFocus:
-		return m.viewFocus()
 	case viewExecutor:
 		return m.viewExecutor()
 	case viewRuns:
 		return m.viewRuns()
 	case viewReport:
 		return m.viewReport()
+	case viewPlan:
+		return m.viewPlan()
 	}
 	return m.viewBoard()
 }

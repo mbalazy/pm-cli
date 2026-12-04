@@ -203,11 +203,11 @@ func TestRunsViewNavigation(t *testing.T) {
 
 	t.Run("esc returns to the view it was opened from, not always the board", func(t *testing.T) {
 		m := newRunsModel(t)
-		m.currentView = viewFocus
+		m.currentView = viewPlan
 		m.openRunsView()
 		back, _ := m.updateRuns(tea.KeyMsg{Type: tea.KeyEsc})
-		if got := back.(Model).currentView; got != viewFocus {
-			t.Errorf("esc returned to %v, want the view it came from (viewFocus)", got)
+		if got := back.(Model).currentView; got != viewPlan {
+			t.Errorf("esc returned to %v, want the view it came from (viewPlan)", got)
 		}
 	})
 

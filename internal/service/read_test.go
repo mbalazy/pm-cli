@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 )
@@ -143,8 +144,10 @@ func TestContext(t *testing.T) {
 	t.Run("project-scoped: full briefs, capped bodies, trackers, pointers, counts", func(t *testing.T) {
 		store := newTestStore(t)
 		seedProject(t, store, 2)
-		if err := storage.WriteFocusPlan(store.RootDir(), storage.FocusPlan{Date: storage.Today(), Tasks: []string{"b-2", "t-1"}}); err != nil {
-			t.Fatal(err)
+		for slug, id := range map[string]string{"beta": "b-2", "test": "t-1"} {
+			if _, err := storage.TogglePlanToday(store, slug, id, time.Now()); err != nil {
+				t.Fatal(err)
+			}
 		}
 		out, err := Context(store, ContextInput{Project: "beta"})
 		if err != nil {

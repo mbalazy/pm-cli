@@ -98,7 +98,7 @@ var Keys = KeyMap{
 	KillRun:       key.NewBinding(key.WithKeys("K"), key.WithHelp("K", "kill executor run")),
 	FinishReport:  key.NewBinding(key.WithKeys("F"), key.WithHelp("F", "acceptance report")),
 	ProjectPicker: key.NewBinding(key.WithKeys("P"), key.WithHelp("P", "project picker")),
-	Focus:         key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "focus")),
-	FocusView:     key.NewBinding(key.WithKeys("T"), key.WithHelp("T", "focus view")),
+	Focus:         key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "today's plan")),
+	FocusView:     key.NewBinding(key.WithKeys("T"), key.WithHelp("T", "plan view")),
 	RunsView:      key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "runs view")),
 }

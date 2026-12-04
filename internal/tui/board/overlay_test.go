@@ -148,7 +148,7 @@ func TestOverlayPrecedence(t *testing.T) {
 }
 
 // baseViews are the views an overlay can be opened on top of.
-var baseViews = []view{viewBoard, viewDetail, viewArchive, viewFocus, viewExecutor}
+var baseViews = []view{viewBoard, viewDetail, viewArchive, viewPlan, viewExecutor}
 
 // viewName labels a base view for subtest names and failure messages.
 func viewName(v view) string {
@@ -159,8 +159,8 @@ func viewName(v view) string {
 		return "detail"
 	case viewArchive:
 		return "archive"
-	case viewFocus:
-		return "focus"
+	case viewPlan:
+		return "plan"
 	case viewExecutor:
 		return "executor"
 	case viewProjectInfo:
