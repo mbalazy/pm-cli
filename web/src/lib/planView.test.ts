@@ -4,6 +4,8 @@ import type { PlanRow } from '../api/types'
 import {
   addDays,
   countsLine,
+  moveTo,
+  onDay,
   planColumns,
   planGroups,
   planMark,
@@ -69,5 +71,29 @@ describe('planView', () => {
     expect(countsLine({ today: 0, week: 0, overdue: 2, later: 0, done: 0 })).toContain(
       'from earlier weeks 2',
     )
+  })
+
+  it('places an item taking several days on each of them and moves it whole', () => {
+    const span = row({
+      slot: 'day',
+      day: '2026-12-01',
+      day_to: '2026-12-03',
+      when: '2026-12-01..2026-12-03',
+    })
+    expect(
+      ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((d) =>
+        onDay(span, d),
+      ),
+    ).toEqual([false, true, true, true, false])
+    expect(onDay(row({ slot: 'day', day: '2026-12-01' }), '2026-12-01')).toBe(true)
+    expect(onDay(row({ slot: 'week' }), '2026-12-01')).toBe(false)
+    expect(moveTo(span, '2026-12-03')).toBe('2026-12-03..2026-12-05')
+    expect(moveTo(row({ when: '2026-12-01' }), '2026-12-04')).toBe('2026-12-04')
+    const sat = planColumns({
+      week_start: '2026-11-30',
+      today: '2026-12-01',
+      rows: [row({ slot: 'day', day: '2026-12-04', day_to: '2026-12-05' })],
+    })
+    expect(sat.at(-1)?.name).toBe('Sat')
   })
 })

@@ -180,3 +180,48 @@ func TestRowTitleCarriesTaskAndRefs(t *testing.T) {
 		t.Errorf("rowTitle = %q", got)
 	}
 }
+
+// An item taking several days draws its mark on each of them, joined by a
+// line; the selected row's empty cells carry the cursor token.
+func TestRenderSeveralDaysAndRowHighlight(t *testing.T) {
+	v := view()
+	span := row("acme", "p7", "the long one", storage.PlanSlotDay, "2026-12-08", storage.PlanOpen)
+	span.DayTo = "2026-12-10"
+	v.Rows = append(v.Rows, span)
+	lines := Render(v, Options{Width: 120})
+	l := lineOf(t, lines, "p7")
+	if !strings.Contains(l, "●─────●─────●") {
+		t.Errorf("three joined days expected: %q", l)
+	}
+	if strings.Count(l, "●") != 3 {
+		t.Errorf("a mark per day: %q", l)
+	}
+	if !strings.Contains(Text(lines), Legend) {
+		t.Error("the legend must name the marks")
+	}
+
+	styled := Render(v, Options{Width: 120,
+		Selected: func(r *storage.PlanRow) bool { return r.ID == "p7" },
+		Style: func(tok Token, s string) string {
+			if tok == Cursor {
+				return "<" + s + ">"
+			}
+			return s
+		}})
+	var sel, other string
+	for _, ln := range styled {
+		if ln.Row != nil && ln.Row.ID == "p7" {
+			sel = ln.Text
+		}
+		if ln.Row != nil && ln.Row.ID == "p3" {
+			other = ln.Text
+		}
+	}
+	// lead, id, title + the 2 empty day cells and the week cell.
+	if strings.Count(sel, "<") != 6 || !strings.Contains(sel, "<  ·   >") {
+		t.Errorf("the selected row's empty cells must be highlighted: %q", sel)
+	}
+	if strings.Contains(other, "<") {
+		t.Errorf("another row must not be: %q", other)
+	}
+}

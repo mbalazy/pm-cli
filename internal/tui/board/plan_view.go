@@ -246,11 +246,11 @@ func (m Model) viewPlan() string {
 	case m.planErr != "":
 		status = planOverdueStyle.Render(truncateWidth(m.planErr, m.width))
 	}
-	keys := "esc back · j/k item · h/l column · t today · n next week · m move to… · d done · x drop · a add · tab project · [ ] week"
+	keys := "esc back · j/k item · o open task · h/l move a day · < > shorter/longer · t today · n next week · m move to… · d done · x drop · a add · tab project · [ ] week"
 	if m.planPrompt != "" {
 		keys = "enter confirm · esc cancel"
 		if m.planPrompt == "move" {
-			keys += " · today, tomorrow, mon..sun, week, next, month, later, YYYY-MM-DD, YYYY-Www, @window"
+			keys += " · today, tomorrow, mon, fri, mon..wed (several days), week, next, month, later, YYYY-MM-DD, YYYY-Www, @window"
 		}
 	}
 	body = append(body, status, helpStyle.Render(truncateWidth(keys, m.width)))
@@ -325,6 +325,12 @@ func (m *Model) planShift(dir int) {
 		m.planErr = "a closed item does not move - reopen it first (d)"
 		return
 	}
+	// An item taking several days moves as a whole, a day at a time.
+	if from, to, ok := storage.PlanDays(r.When); ok {
+		when := storage.PlanDaysString(from.AddDate(0, 0, dir), to.AddDate(0, 0, dir))
+		m.planApply(service.PlanUpdateInput{When: &when}, "moved")
+		return
+	}
 	week, later := len(cols)-2, len(cols)-1
 	at := -1
 	switch r.Slot {
@@ -357,6 +363,60 @@ func (m *Model) planShift(dir int) {
 	}
 	when := cols[to]
 	m.planApply(service.PlanUpdateInput{When: &when}, "moved")
+}
+
+// planResize makes the item under the cursor a day longer or shorter: a day
+// becomes two days, two days shrink back to one. Only an item standing on a
+// day has a length.
+func (m *Model) planResize(dir int) {
+	r := m.planSelected()
+	if r == nil {
+		return
+	}
+	if r.Status != storage.PlanOpen || r.Kind == storage.PlanDate {
+		m.planErr = "only an open to-do has a length"
+		return
+	}
+	from, to, ok := storage.PlanDays(r.When)
+	if !ok {
+		if r.Slot != storage.PlanSlotDay || r.DayTo != "" {
+			m.planErr = "put the item on a day first (h/l or t), then make it longer"
+			return
+		}
+		d, err := time.ParseInLocation("2006-01-02", r.Day, time.Local)
+		if err != nil {
+			return
+		}
+		from, to = d, d
+	}
+	to = to.AddDate(0, 0, dir)
+	if to.Before(from) {
+		return
+	}
+	when := storage.PlanDaysString(from, to)
+	m.planApply(service.PlanUpdateInput{When: &when}, "now")
+}
+
+// planOpenTask opens the detail of the task the item under the cursor stands
+// for; esc there returns to the plan.
+func (m *Model) planOpenTask() {
+	r := m.planSelected()
+	if r == nil {
+		return
+	}
+	if r.Task == "" {
+		m.planErr = "this item is not a pm task - nothing to open"
+		return
+	}
+	t, err := m.store.FindTaskExact(r.Project, r.Task)
+	if err != nil {
+		m.planErr = err.Error()
+		return
+	}
+	m.planErr = ""
+	m.previousView = viewPlan
+	m.currentView = viewDetail
+	m.openDetailTask(t)
 }
 
 func (m *Model) openPlanPrompt(kind string) tea.Cmd {
@@ -459,6 +519,13 @@ func (m Model) updatePlan(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.planCursor = min(m.planCursor+max(1, (m.height-planChromeLines)/2), max(0, rows-1))
 	case key.Matches(msg, common.Keys.HalfUp):
 		m.planCursor = max(m.planCursor-max(1, (m.height-planChromeLines)/2), 0)
+
+	case key.Matches(msg, common.Keys.Open), key.Matches(msg, common.Keys.Enter):
+		m.planOpenTask()
+	case msg.String() == ">":
+		m.planResize(+1)
+	case msg.String() == "<":
+		m.planResize(-1)
 
 	case key.Matches(msg, common.Keys.Left):
 		m.planShift(-1)

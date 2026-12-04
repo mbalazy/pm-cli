@@ -71,13 +71,13 @@ orbit
   p1   invoice                                ·     ·     ·     ·     ·     ·    ● January 2027
 ```
 
-Marks: `●` open, `✓` done, `✗` dropped, `◆` a date. Weekend columns appear only when something stands on them. The same renderer (`internal/planview`) draws the board's plan view.
+Marks: `●` open, `✓` done, `✗` dropped, `◆` a date - a fixed point in time such as a meeting or the end of a sprint (`pm plan add --date`), which is never done and never overdue. An item taking several days in a row (`when` = `<day>..<day>`, e.g. `mon..wed` or `2026-12-07..2026-12-09`) carries its mark on each of them, joined by a line (`●─────●─────●`); in a week it only partly falls into, it shows the days inside that week. The legend is printed under every matrix. Weekend columns appear only when something stands on them. The same renderer (`internal/planview`) draws the board's plan view.
 
 ## Surfaces
 
 - **CLI**: `pm plan [project] [--all] [--week next] [--today] [--json]`, `pm plan add|move|done|drop|reopen|edit|rm`, `pm plan window [set|rm]` - see [cli.md](cli.md).
 - **MCP**: `pm_plan_list`, `pm_plan_add`, `pm_plan_update` - see [mcp.md](mcp.md). `pm_context` carries a `plan` block: today's open items and the counts.
-- **Board**: `T` opens the plan view - the same matrix with a cursor; `h`/`l` walk an item from column to column, `t` on a card of the board toggles the task on today ([board.md](board.md)).
+- **Board**: `T` opens the plan view - the same matrix with a cursor (the whole selected row is highlighted); `h`/`l` walk an item from column to column (a several-day item moves whole, a day at a time), `>` / `<` make it a day longer / shorter, `o` opens the task an item stands for, `t` on a card of the board toggles the task on today ([board.md](board.md)).
 - **Cockpit**: the Plan screen (`/plan`, key `5`) - the same matrix in the browser; a click on a cell moves the item ([cockpit.md](cockpit.md)).
 - **Today's focus** (the attention queue's `focus` section, `pm_context`'s `focus_tasks`, the cockpit's `/api/focus`, the board's ★) is derived from the plan: the tasks linked from the open items standing on today. The old plan of the day (`focus.yaml`) is no longer read.
 

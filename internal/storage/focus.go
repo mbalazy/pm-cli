@@ -30,7 +30,7 @@ func PlanFocus(store TaskStore, now time.Time) (FocusPlan, error) {
 	var fp FocusPlan
 	seen := map[string]bool{}
 	for _, r := range v.Rows {
-		if r.Day != v.Today || r.Status != PlanOpen || r.Task == "" || seen[r.Task] {
+		if !r.OnDay(v.Today) || r.Status != PlanOpen || r.Task == "" || seen[r.Task] {
 			continue
 		}
 		seen[r.Task] = true
@@ -66,7 +66,7 @@ func TogglePlanToday(store TaskStore, slug, taskID string, now time.Time) (focus
 		if it.Task != taskID || it.Status != PlanOpen {
 			continue
 		}
-		if it.When == today {
+		if f, t, ok := PlanWhenRange(it.When, nil); ok && planOnDay(it.When, f, t, now) {
 			// Off.
 			if it.Text == "" && it.Moves == 0 && it.Created == today {
 				pf.Items = append(pf.Items[:i], pf.Items[i+1:]...)
@@ -101,4 +101,13 @@ func (fp *FocusPlan) Contains(id string) bool {
 		}
 	}
 	return false
+}
+
+// planOnDay: does a when that is a day, or several days, cover now's day.
+func planOnDay(when string, from, to, now time.Time) bool {
+	if !planDayRe.MatchString(when) && !planSpanRe.MatchString(when) {
+		return false
+	}
+	day := now.Format(stampDateLayout)
+	return from.Format(stampDateLayout) <= day && day <= to.Format(stampDateLayout)
 }

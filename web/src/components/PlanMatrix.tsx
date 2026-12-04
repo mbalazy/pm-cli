@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 
 import type { PlanRow, PlanUpdateBody } from '../api/types'
 import type { PlanColumn, PlanGroup } from '../lib/planView'
-import { planMark } from '../lib/planView'
+import { moveTo, onDay, planMark } from '../lib/planView'
 
 // The week as a matrix: a row per plan item, a column per day, then "week"
 // (this week, no day) and "later". A click on an empty cell moves the item
@@ -87,11 +87,18 @@ function PlanRowLine({ row, columns, week, busy, onUpdate }: RowProps) {
   const mark = planMark(row)
   // A fixed date stays on its day; a closed item is reopened before it moves.
   const movable = open && row.kind !== 'date' && !busy
-  const target = (label: string, when: string, here: boolean, today = false) => (
+  const target = (label: string, when: string, here: boolean, today = false, joined = false) => (
     <td className={`${cell} ${today ? 'bg-highlight/40' : ''}`}>
       {here ? (
-        <span aria-label={`${row.title}: ${label}`} className={closed ? 'text-ink-3' : 'text-ink'}>
-          {mark}
+        <span
+          aria-label={`${row.title}: ${label}`}
+          className={`relative block ${closed ? 'text-ink-3' : 'text-ink'}`}
+        >
+          {/* An item taking several days: a line joins this day to the next. */}
+          {joined && (
+            <span aria-hidden className="absolute top-1/2 left-1/2 h-px w-full bg-current" />
+          )}
+          <span className="relative">{mark}</span>
         </span>
       ) : movable ? (
         <button
@@ -129,9 +136,15 @@ function PlanRowLine({ row, columns, week, busy, onUpdate }: RowProps) {
           </span>
         )}
       </td>
-      {columns.map((c) => (
+      {columns.map((c, i) => (
         <PlanCell key={c.day}>
-          {target(`${c.name} ${c.date}`, c.day, row.slot === 'day' && row.day === c.day, c.today)}
+          {target(
+            `${c.name} ${c.date}`,
+            moveTo(row, c.day),
+            onDay(row, c.day),
+            c.today,
+            i < columns.length - 1 && onDay(row, c.day) && onDay(row, columns[i + 1].day),
+          )}
         </PlanCell>
       ))}
       <PlanCell>{target('this week', week, row.slot === 'week')}</PlanCell>

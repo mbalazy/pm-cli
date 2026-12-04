@@ -30,7 +30,7 @@ export function shortDate(iso: string): string {
 
 /** Monday to Friday, plus a weekend day only when something stands on it or it is today. */
 export function planColumns(view: Pick<PlanResult, 'week_start' | 'today' | 'rows'>): PlanColumn[] {
-  const used = new Set(view.rows.filter((r) => r.slot === 'day').map((r) => r.day))
+  const used = new Set(view.rows.filter((r) => r.slot === 'day').flatMap((r) => [r.day, r.day_to]))
   const out: PlanColumn[] = []
   for (let i = 0; i < 7; i++) {
     const day = addDays(view.week_start, i)
@@ -44,6 +44,27 @@ export function planColumns(view: Pick<PlanResult, 'week_start' | 'today' | 'row
 export function weekTitle(view: Pick<PlanResult, 'week_start' | 'week_end' | 'week'>): string {
   return `${shortDate(view.week_start)}-${shortDate(view.week_end)} · ${view.week}`
 }
+
+/** Does the row stand on `day`: its one day, or any of the several it takes. */
+export function onDay(row: Pick<PlanRow, 'slot' | 'day' | 'day_to'>, day: string): boolean {
+  if (row.slot !== 'day' || row.day === undefined) return false
+  return row.day_to === undefined ? row.day === day : row.day <= day && day <= row.day_to
+}
+
+/**
+ * The `when` a click on `day` sends: the day itself, or - for an item taking
+ * several days - the same number of days starting there, so a move never
+ * shortens it.
+ */
+export function moveTo(row: Pick<PlanRow, 'when'>, day: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(row.when)
+  if (!m) return day
+  const days = Math.round((Date.parse(m[2]) - Date.parse(m[1])) / 86_400_000)
+  return `${day}..${addDays(day, days)}`
+}
+
+export const PLAN_LEGEND =
+  '● to do · ●─● several days · ◆ fixed date, not a to-do · ✓ done · ✕ dropped'
 
 /** The mark in a row's cell: a closed item reads closed wherever it stands. */
 export function planMark(row: Pick<PlanRow, 'status' | 'kind'>): string {
