@@ -10,6 +10,16 @@ that line's history, with one catch: it does not diff merge commits, and
 Tags exist from v0.65.0 on, and versions promise each other nothing. The only
 promise is that your task files stay readable, because they are markdown.
 
+## 0.73.0 - 2026-12-04
+
+A plan item can take several days in a row: `when` accepts `<day>..<day>`
+(`mon..wed`, `2026-12-07..2026-12-09`), and the matrix draws its mark on
+each day, joined by a line - in the terminal, the board and the cockpit. In
+the board's plan view `>` / `<` make an item a day longer / shorter, `h`/`l`
+move a several-day item whole, `o` opens the task an item stands for, and
+the highlight of the selected row runs through its cells. A legend under
+every matrix names the marks.
+
 ## 0.72.0 - 2026-12-04
 
 The plan: what is intended, in windows of time, next to tasks (what the

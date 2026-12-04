@@ -33,7 +33,8 @@ const (
 	Dropped
 	Date
 	Overdue
-	// Cursor is the selection mark and the title of the selected row.
+	// Cursor is the selected row: its mark, its title and the empty cells of
+	// its line, so the eye can follow the row to its day.
 	Cursor
 )
 
@@ -75,6 +76,9 @@ func (o Options) titleTok(r *storage.PlanRow, tok Token) Token {
 	}
 	return tok
 }
+
+// Legend names the marks, under every matrix.
+const Legend = "● to do · ●──● several days · ◆ fixed date, not a to-do · ✓ done · ✗ dropped"
 
 // Marks in the cells.
 const (
@@ -129,6 +133,21 @@ func center(s string, w int) string {
 	}
 	left := (w - n) / 2
 	return strings.Repeat(" ", left) + s + strings.Repeat(" ", w-n-left)
+}
+
+// dayCell is one day's cell of a row. An item taking several days draws a
+// line through them: joinLeft / joinRight say whether the day before / after
+// belongs to the same item.
+func dayCell(mark string, joinLeft, joinRight bool) string {
+	left := (dayColWidth - 1) / 2
+	right := dayColWidth - 1 - left
+	fill := func(n int, on bool) string {
+		if on {
+			return strings.Repeat("─", n)
+		}
+		return strings.Repeat(" ", n)
+	}
+	return fill(left, joinLeft) + mark + fill(right, joinRight)
 }
 
 func rowMark(r storage.PlanRow) (string, Token) {
@@ -288,19 +307,24 @@ func Render(v *storage.PlanView, opts Options) []Line {
 			if r.Status != storage.PlanOpen {
 				titleTok = Dim
 			}
+			// The empty cells of the selected row carry the cursor's colour,
+			// so the highlight runs from the title to the mark.
+			emptyTok := opts.titleTok(r, Dim)
 			segs := []seg{
 				opts.lead(r),
-				{Dim, pad(r.ID, idWidth)},
+				{emptyTok, pad(r.ID, idWidth)},
 				{opts.titleTok(r, titleTok), pad(rowTitle(*r), titleWidth)},
 			}
 			for i := 0; i < days; i++ {
-				cell, ctok := markEmpty, Dim
-				if r.Slot == storage.PlanSlotDay && r.Day == dayStr[i] {
-					cell, ctok = mark, tok
+				if !r.OnDay(dayStr[i]) {
+					segs = append(segs, seg{emptyTok, center(markEmpty, dayColWidth)})
+					continue
 				}
-				segs = append(segs, seg{ctok, center(cell, dayColWidth)})
+				joinLeft := i > 0 && r.OnDay(dayStr[i-1])
+				joinRight := i < days-1 && r.OnDay(dayStr[i+1])
+				segs = append(segs, seg{tok, dayCell(mark, joinLeft, joinRight)})
 			}
-			cell, ctok := markEmpty, Dim
+			cell, ctok := markEmpty, emptyTok
 			if r.Slot == storage.PlanSlotWeek {
 				cell, ctok = mark, tok
 			}
@@ -323,6 +347,7 @@ func Render(v *storage.PlanView, opts Options) []Line {
 		foot += fmt.Sprintf(" · from earlier weeks %d", c.Overdue)
 	}
 	add(opts.join(seg{Dim, foot}))
+	add(opts.join(seg{Dim, pad(Legend, min(width, len([]rune(Legend))))}))
 	return out
 }
 

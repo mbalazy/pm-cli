@@ -206,7 +206,7 @@ The plan of one week as a matrix: a row per item, a column per day, then `week` 
 | `--today` | off | only today's open items, as a list of `<project>:<id>  <title>` |
 | `--json` | off | the week's view as one JSON object (the `pm_plan_list` shape) |
 
-A window, wherever one is asked for: `today`, `tomorrow`, a weekday of this week (`mon`..`sun`, `pn`..`nd`), `week`, `next`, `month`, `next-month`, `later`, `YYYY-MM-DD`, `YYYY-Www`, `YYYY-MM`, or `@<window name>`. An item is addressed as `p3` (with `--project`, or inside the project's directory) or as `<project>:p3`.
+A window, wherever one is asked for: `today`, `tomorrow`, a weekday of this week (`mon` ... `sun`, `pn` ... `nd`), `week`, `next`, `month`, `next-month`, `later`, `YYYY-MM-DD`, several days in a row as `<day>..<day>` (`mon..wed`, `2026-12-07..2026-12-09`), `YYYY-Www`, `YYYY-MM`, or `@<window name>`. An item is addressed as `p3` (with `--project`, or inside the project's directory) or as `<project>:p3`.
 
 | command | does |
 |---|---|

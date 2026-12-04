@@ -244,3 +244,48 @@ func TestPlanViewScopeWeekAndExit(t *testing.T) {
 		t.Errorf("esc: view %v marks %v", m.currentView, m.focusSet)
 	}
 }
+
+func TestPlanViewOpensTheTaskAndComesBack(t *testing.T) {
+	m := planModel(t)
+	// Cursor on p3, the item linked to p-1.
+	m = planPress(t, m, keyRunes('o'))
+	if m.currentView != viewDetail || m.detailTask == nil || m.detailTask.Meta.ID != "p-1" || m.previousView != viewPlan {
+		t.Fatalf("o: view %v task %+v prev %v", m.currentView, m.detailTask, m.previousView)
+	}
+	res, _ := m.updateDetail(tea.KeyMsg{Type: tea.KeyEsc})
+	if back := res.(Model); back.currentView != viewPlan {
+		t.Errorf("esc from the detail returned to %v, want the plan", back.currentView)
+	}
+	// An item that is not a task says so.
+	m = planModel(t)
+	m = planPress(t, m, keyRunes('j'), keyRunes('o'))
+	if m.currentView != viewPlan || m.planErr == "" {
+		t.Errorf("o on a plain item: view %v err %q", m.currentView, m.planErr)
+	}
+}
+
+func TestPlanViewSeveralDays(t *testing.T) {
+	m := planModel(t)
+	today := time.Now()
+	day := func(n int) string { return today.AddDate(0, 0, n).Format("2006-01-02") }
+	// > makes today's item two days long, then three; < takes a day back.
+	m = planPress(t, m, keyRunes('>'))
+	if got := planItem(t, m, "p3").When; got != day(0)+".."+day(1) {
+		t.Fatalf("> : when %q", got)
+	}
+	m = planPress(t, m, keyRunes('>'), keyRunes('<'), keyRunes('<'))
+	if got := planItem(t, m, "p3").When; got != day(0) {
+		t.Errorf("> < < : when %q, want one day again", got)
+	}
+	// h/l move a several-day item as a whole.
+	m = planPress(t, m, keyRunes('>'), keyRunes('l'))
+	if got := planItem(t, m, "p3").When; got != day(1)+".."+day(2) {
+		t.Errorf("l on two days: when %q", got)
+	}
+	// An item with no day has no length.
+	m = planModel(t)
+	m = planPress(t, m, keyRunes('j'), keyRunes('>'))
+	if m.planErr == "" || planItem(t, m, "p2").When != storage.PlanWeekString(today) {
+		t.Errorf("> on a week item: err %q when %q", m.planErr, planItem(t, m, "p2").When)
+	}
+}

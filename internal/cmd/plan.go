@@ -134,7 +134,7 @@ func renderPlanToday(res *service.PlanListResult) string {
 	var b strings.Builder
 	n := 0
 	for _, r := range res.Rows {
-		if r.Day != res.Today || r.Status != storage.PlanOpen {
+		if !r.OnDay(res.Today) || r.Status != storage.PlanOpen {
 			continue
 		}
 		n++

@@ -321,3 +321,96 @@ func TestValidatePlanWindow(t *testing.T) {
 		}
 	}
 }
+
+// Several days in a row: "a..b" is one window, drawn on each of its days.
+func TestPlanDaysInARow(t *testing.T) {
+	// planNow is Wed 2026-12-09, week 7-13.12.
+	for in, want := range map[string]string{
+		"mon..wed":               "2026-12-07..2026-12-09",
+		"today..fri":             "2026-12-09..2026-12-11",
+		"2026-12-10..2026-12-15": "2026-12-10..2026-12-15",
+		"pn .. sr":               "2026-12-07..2026-12-09",
+		"wed..wed":               "2026-12-09", // one day is a day
+	} {
+		got, err := ParsePlanWhen(in, planNow)
+		if err != nil || got != want {
+			t.Errorf("ParsePlanWhen(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"fri..mon", "week..fri", "mon..later", "..fri", "mon..", "2026-12-09..2026-12-08"} {
+		if got, err := ParsePlanWhen(bad, planNow); err == nil {
+			t.Errorf("ParsePlanWhen(%q) = %q, want an error", bad, got)
+		}
+	}
+	if err := ValidatePlanWhen("2026-12-09..2026-12-09"); err == nil {
+		t.Error("a stored span of one day must be refused")
+	}
+
+	open := func(id, when string) PlanItem {
+		return PlanItem{ID: id, Text: id, When: when, Status: PlanOpen, Kind: PlanTodo}
+	}
+	store := planStore(t, nil,
+		open("p1", "2026-12-08..2026-12-10"), // inside the week, over today
+		open("p2", "2026-12-11..2026-12-15"), // runs into next week
+		open("p3", "2026-12-01..2026-12-04"), // ended last week
+		open("p4", "2026-12-15..2026-12-16"), // next week only
+		PlanItem{ID: "p5", Task: "a-2", When: "2026-12-07..2026-12-09", Status: PlanOpen},
+	)
+	v, err := BuildPlanView(store, PlanViewOptions{Now: planNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]PlanRow{}
+	for _, r := range append(append(append([]PlanRow{}, v.Rows...), v.Overdue...), v.Later...) {
+		got[r.ID] = r
+	}
+	if r := got["p1"]; r.Slot != PlanSlotDay || r.Day != "2026-12-08" || r.DayTo != "2026-12-10" || r.Label != "Tue 8.12 - Thu 10.12" {
+		t.Errorf("p1 = %+v", r)
+	}
+	if r := got["p1"]; !r.OnDay("2026-12-09") || r.OnDay("2026-12-11") || r.OnDay("2026-12-07") {
+		t.Errorf("p1 OnDay is wrong: %+v", r)
+	}
+	// Clipped to the viewed week.
+	if r := got["p2"]; r.Slot != PlanSlotDay || r.Day != "2026-12-11" || r.DayTo != "2026-12-13" {
+		t.Errorf("p2 = %+v", r)
+	}
+	if r := got["p3"]; r.Slot != PlanSlotOverdue {
+		t.Errorf("p3 = %+v", r)
+	}
+	if r := got["p4"]; r.Slot != PlanSlotLater {
+		t.Errorf("p4 = %+v", r)
+	}
+	// p1 and p5 stand on today.
+	if v.Counts.Today != 2 {
+		t.Errorf("today = %d, want 2", v.Counts.Today)
+	}
+	// Next week p2 shows its remaining days.
+	next, _ := BuildPlanView(store, PlanViewOptions{Now: planNow, Week: planNow.AddDate(0, 0, 7)})
+	for _, r := range next.Rows {
+		if r.ID == "p2" && (r.Day != "2026-12-14" || r.DayTo != "2026-12-15") {
+			t.Errorf("p2 next week = %+v", r)
+		}
+	}
+
+	// Today's focus sees a task whose days cover today, and t takes it off.
+	fp, _ := PlanFocus(store, planNow)
+	if !fp.Contains("a-2") {
+		t.Errorf("focus = %+v, want a-2 (its days cover today)", fp)
+	}
+	if on, err := TogglePlanToday(store, "alpha", "a-2", planNow); err != nil || on {
+		t.Errorf("toggle off = %v, %v", on, err)
+	}
+
+	// Moving: a later start is a push, the same week is not.
+	it := open("p9", "2026-12-08..2026-12-10")
+	if err := it.SetWhen("2026-12-09..2026-12-11", nil); err != nil || it.Moves != 0 {
+		t.Errorf("shift inside the week: %+v %v", it, err)
+	}
+	if err := it.SetWhen("2026-12-15..2026-12-17", nil); err != nil || it.Moves != 1 {
+		t.Errorf("shift to next week: %+v %v", it, err)
+	}
+	date := PlanItem{ID: "p8", Kind: PlanDate, When: "2026-12-09", Status: PlanOpen}
+	if err := date.SetWhen("2026-12-09..2026-12-10", nil); err == nil {
+		t.Error("a date item stands on one day")
+	}
+}

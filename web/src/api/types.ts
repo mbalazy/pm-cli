@@ -808,6 +808,8 @@ export interface PlanRow {
   /** overdue | day | week | later */
   slot: string
   day?: string
+  /** The last day inside the viewed week when the item takes several days in a row. */
+  day_to?: string
   label?: string
   task_status?: string
 }

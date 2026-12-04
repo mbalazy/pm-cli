@@ -267,6 +267,7 @@ func ValidatePlanKind(s string) error {
 
 var (
 	planDayRe   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	planSpanRe  = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$`)
 	planWeekRe  = regexp.MustCompile(`^(\d{4})-W(\d{2})$`)
 	planMonthRe = regexp.MustCompile(`^\d{4}-\d{2}$`)
 )
@@ -287,6 +288,17 @@ func ValidatePlanWhen(when string) error {
 			return invalidValue("plan day %q is not a date", when)
 		}
 		return nil
+	case planSpanRe.MatchString(when):
+		m := planSpanRe.FindStringSubmatch(when)
+		from, err1 := time.Parse(stampDateLayout, m[1])
+		to, err2 := time.Parse(stampDateLayout, m[2])
+		if err1 != nil || err2 != nil {
+			return invalidValue("plan days %q: not two dates", when)
+		}
+		if !to.After(from) {
+			return invalidValue("plan days %q: the last day must be after the first", when)
+		}
+		return nil
 	case planWeekRe.MatchString(when):
 		if _, ok := isoWeekMonday(when, time.Local); !ok {
 			return invalidValue("plan week %q is not an ISO week", when)
@@ -298,7 +310,7 @@ func ValidatePlanWhen(when string) error {
 		}
 		return nil
 	}
-	return invalidValue("invalid plan window %q (want a day YYYY-MM-DD, a week YYYY-Www, a month YYYY-MM, @<window name> or later)", when)
+	return invalidValue("invalid plan window %q (want a day YYYY-MM-DD, days YYYY-MM-DD..YYYY-MM-DD, a week YYYY-Www, a month YYYY-MM, @<window name> or later)", when)
 }
 
 // planWeekdays maps the weekday words ParsePlanWhen accepts (English and
@@ -316,9 +328,29 @@ var planWeekdays = map[string]int{
 // ParsePlanWhen turns what a person types into a normalized when. Besides the
 // normalized forms it accepts: today / dzis, tomorrow / jutro, a weekday (mon,
 // pt - the day of the CURRENT week), week / this-week / tydzien, next /
-// next-week, month, next-month, later / pozniej. An empty input is this week.
+// next-week, month, next-month, later / pozniej, and several days in a row as
+// <day>..<day> where each side is any of the day forms (mon..wed,
+// today..fri, 2026-12-07..2026-12-09). An empty input is this week.
 func ParsePlanWhen(input string, now time.Time) (string, error) {
 	in := strings.TrimSpace(input)
+	if a, b, ok := strings.Cut(in, ".."); ok {
+		from, err := ParsePlanWhen(a, now)
+		if err != nil {
+			return "", err
+		}
+		to, err := ParsePlanWhen(b, now)
+		if err != nil {
+			return "", err
+		}
+		if !planDayRe.MatchString(from) || !planDayRe.MatchString(to) || strings.TrimSpace(a) == "" || strings.TrimSpace(b) == "" {
+			return "", invalidValue("plan days %q: both sides of .. must be a day (a date, a weekday, today, tomorrow)", input)
+		}
+		if from == to {
+			return from, nil
+		}
+		span := from + ".." + to
+		return span, ValidatePlanWhen(span)
+	}
 	low := strings.ToLower(in)
 	monday := weekStart(now)
 	switch low {
@@ -438,6 +470,11 @@ func PlanWhenRange(when string, windows []PlanWindow) (from, to time.Time, ok bo
 	case planDayRe.MatchString(when):
 		d, err := time.ParseInLocation(stampDateLayout, when, loc)
 		return d, d, err == nil
+	case planSpanRe.MatchString(when):
+		m := planSpanRe.FindStringSubmatch(when)
+		f, err1 := time.ParseInLocation(stampDateLayout, m[1], loc)
+		t, err2 := time.ParseInLocation(stampDateLayout, m[2], loc)
+		return f, t, err1 == nil && err2 == nil
 	case planWeekRe.MatchString(when):
 		mon, ok := isoWeekMonday(when, loc)
 		return mon, mon.AddDate(0, 0, 6), ok
@@ -475,12 +512,45 @@ type PlanRow struct {
 	// PlanSlotDay.
 	Slot string `json:"slot"`
 	Day  string `json:"day,omitempty"`
+	// DayTo is set when the item takes several days in a row: the last of
+	// them inside the viewed week (Day is the first one inside it).
+	DayTo string `json:"day_to,omitempty"`
 	// Label says which window a later / overdue / week item belongs to, in
 	// words ("7-13.12", "December", "Sprint 27").
 	Label string `json:"label,omitempty"`
 	// TaskStatus is the linked task's status, when the item names a task that
 	// exists.
 	TaskStatus string `json:"task_status,omitempty"`
+}
+
+// PlanDays splits a when that is several days in a row ("a..b") into its two
+// days; false for every other when.
+func PlanDays(when string) (from, to time.Time, ok bool) {
+	if !planSpanRe.MatchString(when) {
+		return time.Time{}, time.Time{}, false
+	}
+	return PlanWhenRange(when, nil)
+}
+
+// PlanDaysString is the normalized when of the days from..to; one day when
+// they are the same.
+func PlanDaysString(from, to time.Time) string {
+	if !to.After(from) {
+		return from.Format(stampDateLayout)
+	}
+	return from.Format(stampDateLayout) + ".." + to.Format(stampDateLayout)
+}
+
+// OnDay reports whether the row stands on the given day (YYYY-MM-DD): its one
+// day, or any day of the several it takes.
+func (r PlanRow) OnDay(day string) bool {
+	if r.Slot != PlanSlotDay || r.Day == "" {
+		return false
+	}
+	if r.DayTo == "" {
+		return r.Day == day
+	}
+	return r.Day <= day && day <= r.DayTo
 }
 
 // PlanCounts are the numbers pm_context carries instead of the rows.
@@ -614,7 +684,7 @@ func BuildPlanView(store TaskStore, opts PlanViewOptions) (*PlanView, error) {
 					v.Counts.Done++
 				case row.Status == PlanOpen:
 					v.Counts.Week++
-					if row.Day == today {
+					if row.OnDay(today) {
 						v.Counts.Today++
 					}
 				}
@@ -635,6 +705,21 @@ func placePlanRow(row *PlanRow, windows []PlanWindow, viewFrom, viewTo, curFrom 
 	row.Label = PlanWhenLabel(row.When, windows)
 	inView := func(d time.Time) bool { return !d.Before(viewFrom) && !d.After(viewTo) }
 	open := row.Status == PlanOpen
+	// Several days in a row: the row stands on those of them inside the view.
+	span := planSpanRe.MatchString(row.When) && dated && !from.After(viewTo) && !to.Before(viewFrom)
+	placeSpan := func() {
+		f, t := from, to
+		if f.Before(viewFrom) {
+			f = viewFrom
+		}
+		if t.After(viewTo) {
+			t = viewTo
+		}
+		row.Slot, row.Day = PlanSlotDay, f.Format(stampDateLayout)
+		if t.After(f) {
+			row.DayTo = t.Format(stampDateLayout)
+		}
+	}
 
 	if !open {
 		// A closed item shows in the week it was planned for; one closed in
@@ -642,6 +727,8 @@ func placePlanRow(row *PlanRow, windows []PlanWindow, viewFrom, viewTo, curFrom 
 		// closed, so the week's view also says what got cleared.
 		closed, err := time.ParseInLocation(stampDateLayout, row.Closed, time.Local)
 		switch {
+		case span:
+			placeSpan()
 		case dated && from.Equal(to) && inView(from):
 			row.Slot, row.Day = PlanSlotDay, row.When
 		case err == nil && inView(closed):
@@ -659,6 +746,8 @@ func placePlanRow(row *PlanRow, windows []PlanWindow, viewFrom, viewTo, curFrom 
 			return // a past point in time is not a debt
 		}
 		row.Slot = PlanSlotOverdue
+	case span:
+		placeSpan()
 	case from.Equal(to) && inView(from):
 		row.Slot, row.Day = PlanSlotDay, row.When
 	case from.After(viewTo):
@@ -690,6 +779,8 @@ func PlanWhenLabel(when string, windows []PlanWindow) string {
 	switch {
 	case planDayRe.MatchString(when):
 		return from.Format("Mon 2.1")
+	case planSpanRe.MatchString(when):
+		return from.Format("Mon 2.1") + " - " + to.Format("Mon 2.1")
 	case planMonthRe.MatchString(when):
 		return from.Format("January 2006")
 	}

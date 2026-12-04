@@ -6,7 +6,14 @@ import { usePlan, useProjects } from '../api/queries'
 import type { PlanRow, PlanUpdateBody } from '../api/types'
 import { PlanMatrix } from '../components/PlanMatrix'
 import { SectionHead } from '../components/SectionHead'
-import { addDays, countsLine, planColumns, planGroups, weekTitle } from '../lib/planView'
+import {
+  PLAN_LEGEND,
+  addDays,
+  countsLine,
+  planColumns,
+  planGroups,
+  weekTitle,
+} from '../lib/planView'
 
 // The Plan screen: one week of the plan as the matrix `pm plan` prints -
 // `?p=` narrows it to a project, `?w=` picks the week. The open items from
@@ -129,6 +136,7 @@ export function PlanPage({ project, week }: { project: string; week: string }) {
             busy={mutate.isPending}
             onUpdate={onUpdate}
           />
+          <p className="mt-2 text-xs text-ink-3">{PLAN_LEGEND}</p>
         </div>
       )}
 

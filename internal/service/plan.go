@@ -18,7 +18,7 @@ import (
 type PlanAddInput struct {
 	Project string   `json:"project" jsonschema:"Project slug or prefix"`
 	Text    string   `json:"text,omitempty" jsonschema:"The item, one line: a ticket, a merge request, a meeting, anything to do. May be omitted when task is given - the task's title is shown then."`
-	When    string   `json:"when,omitempty" jsonschema:"The window: today, tomorrow, a weekday of this week (mon..sun), week (this week - the default), next (next week), month, next-month, later, a day YYYY-MM-DD, an ISO week YYYY-Www, a month YYYY-MM, or @<name> for a window the project defines (a sprint)"`
+	When    string   `json:"when,omitempty" jsonschema:"The window: today, tomorrow, a weekday of this week (mon, tue ... sun), week (this week - the default), next (next week), month, next-month, later, a day YYYY-MM-DD, several days in a row as <day>..<day> (mon..wed, 2026-12-07..2026-12-09), an ISO week YYYY-Www, a month YYYY-MM, or @<name> for a window the project defines (a sprint)"`
 	Task    string   `json:"task,omitempty" jsonschema:"A pm task of this project the item stands for (id or search query). The item reads as done once that task is done."`
 	Refs    []string `json:"refs,omitempty" jsonschema:"References - a ticket key, a merge request, a URL"`
 	Kind    string   `json:"kind,omitempty" jsonschema:"todo (default) or date - a fixed point in time such as the end of a sprint, a demo, a day off; a date needs when as a day and is never done or overdue"`
@@ -417,7 +417,7 @@ func planContext(store storage.TaskStore, slug string, now time.Time) *PlanConte
 		}
 	}
 	for _, r := range v.Rows {
-		if r.Day != v.Today || r.Status != storage.PlanOpen {
+		if !r.OnDay(v.Today) || r.Status != storage.PlanOpen {
 			continue
 		}
 		if len(pc.Today) == ContextPlanLimit {
