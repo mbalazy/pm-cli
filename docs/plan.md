@@ -78,6 +78,7 @@ Marks: `●` open, `✓` done, `✗` dropped, `◆` a date. Weekend columns appe
 - **CLI**: `pm plan [project] [--all] [--week next] [--today] [--json]`, `pm plan add|move|done|drop|reopen|edit|rm`, `pm plan window [set|rm]` - see [cli.md](cli.md).
 - **MCP**: `pm_plan_list`, `pm_plan_add`, `pm_plan_update` - see [mcp.md](mcp.md). `pm_context` carries a `plan` block: today's open items and the counts.
 - **Board**: `T` opens the plan view - the same matrix with a cursor; `h`/`l` walk an item from column to column, `t` on a card of the board toggles the task on today ([board.md](board.md)).
+- **Cockpit**: the Plan screen (`/plan`, key `5`) - the same matrix in the browser; a click on a cell moves the item ([cockpit.md](cockpit.md)).
 - **Today's focus** (the attention queue's `focus` section, `pm_context`'s `focus_tasks`, the cockpit's `/api/focus`, the board's ★) is derived from the plan: the tasks linked from the open items standing on today. The old plan of the day (`focus.yaml`) is no longer read.
 
 ## Storage

@@ -12,6 +12,7 @@ export type Action =
   | 'changes'
   | 'runs'
   | 'review'
+  | 'plan'
   | 'settings'
   | 'focus'
   | 'groupPrefix'
@@ -29,6 +30,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: '2', action: 'changes', description: 'Changes' },
   { keys: '3', action: 'runs', description: 'Runs' },
   { keys: '4', action: 'review', description: 'Review' },
+  { keys: '5', action: 'plan', description: 'Plan (the week)' },
   { keys: ',', action: 'settings', description: 'Settings' },
   { keys: 'j', action: 'down', description: 'next row' },
   { keys: 'k', action: 'up', description: 'previous row' },
@@ -110,6 +112,8 @@ export function shortcutFor(e: KeyLike): Action | null {
       return 'runs'
     case '4':
       return 'review'
+    case '5':
+      return 'plan'
     case ',':
       return 'settings'
     case 't':

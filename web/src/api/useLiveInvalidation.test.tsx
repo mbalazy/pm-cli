@@ -51,6 +51,8 @@ describe('useLiveInvalidation', () => {
       ['task', 'alpha'],
       ['context', 'alpha'],
       ['timeline', 'alpha'],
+      ['plan'],
+      ['focus'],
       ['projects'],
       ['groups'],
       ['attention'],

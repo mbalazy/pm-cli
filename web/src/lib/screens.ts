@@ -5,5 +5,6 @@ export const SCREENS = [
   { to: '/changes', label: 'Changes', key: '2' },
   { to: '/runs', label: 'Runs', key: '3' },
   { to: '/review', label: 'Review', key: '4' },
+  { to: '/plan', label: 'Plan', key: '5' },
   { to: '/settings', label: 'Settings', key: ',' },
 ] as const

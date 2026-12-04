@@ -790,3 +790,54 @@ export interface ReportState {
   model: string
   report?: Report
 }
+
+/** storage.PlanRow - one plan item placed in the viewed week. */
+export interface PlanRow {
+  project: string
+  id: string
+  text?: string
+  kind?: string
+  when: string
+  task?: string
+  refs?: string[]
+  status: string
+  moves?: number
+  created?: string
+  closed?: string
+  title: string
+  /** overdue | day | week | later */
+  slot: string
+  day?: string
+  label?: string
+  task_status?: string
+}
+
+/** service.PlanListResult - GET /api/plan */
+export interface PlanResult {
+  project?: string
+  week_start: string
+  week_end: string
+  week: string
+  today: string
+  windows?: Record<string, { name: string; from: string; to: string }>
+  overdue: PlanRow[]
+  rows: PlanRow[]
+  later: PlanRow[]
+  counts: { today: number; week: number; overdue: number; later: number; done: number }
+  note?: string
+}
+
+/** service.PlanUpdateInput minus project / id - POST /api/plan/{project}/{id} */
+export interface PlanUpdateBody {
+  text?: string
+  when?: string
+  status?: string
+}
+
+/** service.PlanItemResult - what a plan write answers. */
+export interface PlanItemResult {
+  project: string
+  item: { id: string; when: string; status: string }
+  window: string
+  note?: string
+}

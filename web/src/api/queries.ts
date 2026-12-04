@@ -11,6 +11,7 @@ import type {
   ConfigResult,
   CrossProjectContextResult,
   FocusResult,
+  PlanResult,
   GroupsResult,
   ListTasksResult,
   ProjectContextResult,
@@ -45,6 +46,8 @@ export const keys = {
   /** Deliberately NOT under ['runs']: a `runs` event must never trigger an ssh round-trip. */
   runsRemote: () => ['runs-remote'] as const,
   focus: () => ['focus'] as const,
+  /** ['plan'] is the prefix of every scoped week. */
+  plan: (project = '', week = '') => ['plan', project, week] as const,
   attention: (project = '', group = '') => ['attention', project, group] as const,
   changes: () => ['changes'] as const,
   config: () => ['config'] as const,
@@ -171,6 +174,18 @@ export function useFocus() {
   return useQuery({
     queryKey: keys.focus(),
     queryFn: () => apiGet<FocusResult>('/api/focus'),
+  })
+}
+
+/** One week's plan: `project` narrows it, `week` is any day of the wanted week (empty = this week). */
+export function usePlan(project = '', week = '') {
+  const params = new URLSearchParams()
+  if (project !== '') params.set('project', project)
+  if (week !== '') params.set('week', week)
+  const qs = params.toString()
+  return useQuery({
+    queryKey: keys.plan(project, week),
+    queryFn: () => apiGet<PlanResult>(`/api/plan${qs === '' ? '' : `?${qs}`}`),
   })
 }
 

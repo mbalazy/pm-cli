@@ -8,6 +8,7 @@ import {
 import { parseGroupFilter } from '../lib/groupFilter'
 import { parseTab } from '../lib/groupView'
 import { GroupPage } from './GroupPage'
+import { PlanPage } from './PlanPage'
 import { ProjectPage } from './ProjectPage'
 import { RootLayout } from './RootLayout'
 import { RunsPage } from './RunsPage'
@@ -110,6 +111,23 @@ export const soloRoute = createRoute({
   },
 })
 
+// The week's plan: `?p=` narrows it to a project, `?w=` is any day of the
+// viewed week (absent = this week), so a week is a URL.
+export const planRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/plan',
+  validateSearch: (search: Record<string, unknown>): { p?: string; w?: string } => {
+    const out: { p?: string; w?: string } = {}
+    if (typeof search.p === 'string' && search.p !== '') out.p = search.p
+    if (typeof search.w === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.w)) out.w = search.w
+    return out
+  },
+  component: () => {
+    const { p, w } = planRoute.useSearch()
+    return <PlanPage project={p ?? ''} week={w ?? ''} />
+  },
+})
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
@@ -125,6 +143,7 @@ const routeTree = rootRoute.addChildren([
   reviewRoute,
   reviewDetailRoute,
   soloRoute,
+  planRoute,
   settingsRoute,
 ])
 

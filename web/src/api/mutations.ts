@@ -6,6 +6,8 @@ import type {
   ConfigResult,
   DismissResult,
   DismissRow,
+  PlanItemResult,
+  PlanUpdateBody,
   ProjectResult,
   Report,
   ReportState,
@@ -146,6 +148,37 @@ export function useRowMutation() {
         inv(keys.groups())
         inv(keys.changes())
       }
+    },
+  })
+}
+
+/** A plan write: an update of one item (`id`) or a new line (`text`). */
+export type PlanRequest =
+  | { kind: 'update'; project: string; id: string; body: PlanUpdateBody }
+  | { kind: 'add'; project: string; text: string; when: string }
+
+/**
+ * Plan edits go straight through, without the confirmation dialog: each one
+ * is undone by the button next to it. Today's focus is derived from the
+ * plan, so it is invalidated with it.
+ */
+export function usePlanMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (req: PlanRequest) =>
+      req.kind === 'update'
+        ? apiPost<PlanItemResult>(
+            `/api/plan/${encodeURIComponent(req.project)}/${encodeURIComponent(req.id)}`,
+            req.body,
+          )
+        : apiPost<PlanItemResult>(`/api/plan/${encodeURIComponent(req.project)}`, {
+            text: req.text,
+            when: req.when,
+          }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['plan'] })
+      void client.invalidateQueries({ queryKey: keys.focus() })
+      void client.invalidateQueries({ queryKey: ['attention'] })
     },
   })
 }
