@@ -194,6 +194,33 @@ Entries newest first across every month.
 | `--kind` | | only this kind |
 | `--json` | off | `{entries, matched, total}` |
 
+### pm plan [project]
+
+The plan of one week as a matrix: a row per item, a column per day, then `week` (this week, no day yet) and `later`. Open items whose window ended before the current week stand in their own block, `From earlier weeks`, until each is moved or dropped. Marks: `●` open, `✓` done, `✗` dropped, `◆` a fixed date. Which projects: the positional one, else `--project`, else the project of the working directory, else all. The model is in [plan.md](plan.md).
+
+| flag | default | meaning |
+|---|---|---|
+| `-p`, `--project` | cwd | project slug (persistent, inherited by every subcommand) |
+| `-a`, `--all` | off | every active project at once |
+| `-w`, `--week` | this week | `next`, a day `YYYY-MM-DD` or an ISO week `YYYY-Www` |
+| `--today` | off | only today's open items, as a list of `<project>:<id>  <title>` |
+| `--json` | off | the week's view as one JSON object (the `pm_plan_list` shape) |
+
+A window, wherever one is asked for: `today`, `tomorrow`, a weekday of this week (`mon`..`sun`, `pn`..`nd`), `week`, `next`, `month`, `next-month`, `later`, `YYYY-MM-DD`, `YYYY-Www`, `YYYY-MM`, or `@<window name>`. An item is addressed as `p3` (with `--project`, or inside the project's directory) or as `<project>:p3`.
+
+| command | does |
+|---|---|
+| `pm plan add [text...]` | add an item; `-w`/`--when` (default this week), `-t`/`--task` (a pm task it stands for - the text may then be left out), `--ref` (repeatable), `--date` (a fixed point in time; needs a day) |
+| `pm plan move <item>... <when>` | move items to the window given last; a move to a later window is counted on the item |
+| `pm plan done <item>...` | close as done |
+| `pm plan drop <item>...` | close as dropped - decided not to do |
+| `pm plan reopen <item>...` | reopen |
+| `pm plan edit <item>` | `--text`, `--task` (empty unlinks), `--ref` (adds) |
+| `pm plan rm <item>...` | delete an item added by mistake |
+| `pm plan window` | list the project's named windows |
+| `pm plan window set <name> <from> <to>` | add a named window, or re-date the one with that name |
+| `pm plan window rm <name>` | remove it; items naming it read as `later` |
+
 ## Agents
 
 The executor commands are documented end to end in [executor.md](executor.md); this section lists the flags. Each of `work`, `run-epic` and `finish` prints its result envelope as JSON on stdout, without a flag. Solo has no command of its own: a shift is launched from the cockpit's Runs screen and read back through `pm today` and the cockpit, see [solo-and-batch.md](solo-and-batch.md).
@@ -344,6 +371,7 @@ Start the MCP server on stdin/stdout ([mcp.md](mcp.md)) for whichever MCP client
 | `pm runs --json` | `{"rows": [...]}`, never `null` |
 | `pm timeline --json` | the default read (`state`, `since`, `stale`, `verification`, ...) |
 | `pm timeline list --json` | `{entries, matched, total}` |
+| `pm plan --json` | the `pm_plan_list` object (`week`, `overdue[]`, `rows[]`, `later[]`, `counts`, ...) |
 
 `pm work`, `pm run-epic` and `pm finish` always print their result envelope as indented JSON; there is no flag. Every other command prints text.
 

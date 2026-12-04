@@ -64,6 +64,7 @@ func NewRootCmd() *cobra.Command {
 		executor.NewExecutorCmd(store),
 		newJournalCmd(store),
 		newTimelineCmd(store),
+		newPlanCmd(store),
 		newMcpCmd(store),
 		newMigrateIDsCmd(store),
 		newSessionIDCmd(),

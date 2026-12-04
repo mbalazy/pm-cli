@@ -6,9 +6,10 @@ One file per surface, each readable cold. The README is the two-minute landing p
 
 - [cli.md](cli.md) - every command and flag of the `pm` binary, which ones speak `--json`, the environment variables it reads and sets, the binaries it shells out to.
 - [data-model.md](data-model.md) - what is on disk: the data directory, a task file field by field with its write rules, statuses, the Spec/Log zones, `project.yaml` and its `executor:` block, the global `config.yaml`, the attention queue's sections, locking.
-- [mcp.md](mcp.md) - the 14 tools of `pm mcp` as a reference: parameters, tri-state rules, output shapes, budgets, the traps.
+- [mcp.md](mcp.md) - the 17 tools of `pm mcp` as a reference: parameters, tri-state rules, output shapes, budgets, the traps.
 - [board.md](board.md) - the TUI: views, every key, overlays, the launch menu and what each launch actually runs.
 - [cockpit.md](cockpit.md) - `pm serve` and the web cockpit: first how to use it (screens, keys, the API routes, what the API writes, the security stance), then the design record screen by screen.
+- [plan.md](plan.md) - the plan: items in windows of time (a day, a week, a month, a sprint, later), the week's matrix, the overdue block, named windows per project.
 - [journals-and-timeline.md](journals-and-timeline.md) - the two per-project records: a journal of one troublesome subsystem, and the timeline of what happened to the project with its provenance-marked state snapshots.
 - [solo-and-batch.md](solo-and-batch.md) - working while nobody watches: a solo shift (one Claude Code background session on a queue, launched from the cockpit, its state and report read back from `.shift/`) and a batch (`pm run-epic` in independent mode, then `pm finish`), each as a recipe; the two skills the runs follow live in [mbalazy/claude-skills](https://github.com/mbalazy/claude-skills), not here.
 - [executor.md](executor.md) - the executor: first the manual for `pm work`, `pm run-epic` and `pm finish`, then their internals - worktree slots, the review policy and the hook that enforces it, run state and journal, kill and crash forensics, acceptance claims, the verification baseline.

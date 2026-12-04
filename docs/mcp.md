@@ -1,6 +1,6 @@
 # MCP server
 
-The reference for `pm mcp`: the 14 tools the agent gets, every parameter, every output shape, the budgets, and the traps. For anyone writing or debugging an agent against pm. The *workflow* - when to record what, the brief format, who closes a task - is a separate document, [agent-guide.md](agent-guide.md), printed by `pm docs guide` for pasting into the client's instructions file (`CLAUDE.md`, `AGENTS.md`); this file is the contract's reference, that one is the contract.
+The reference for `pm mcp`: the 17 tools the agent gets, every parameter, every output shape, the budgets, and the traps. For anyone writing or debugging an agent against pm. The *workflow* - when to record what, the brief format, who closes a task - is a separate document, [agent-guide.md](agent-guide.md), printed by `pm docs guide` for pasting into the client's instructions file (`CLAUDE.md`, `AGENTS.md`); this file is the contract's reference, that one is the contract.
 
 `pm mcp` is a stdio server (`internal/mcpserver`), so any MCP client that can spawn a process can register it. Once, user-scope, for Claude Code:
 
@@ -87,9 +87,9 @@ The session-start rollup. Explicit `project` wins; else `cwd` is matched against
 
 **The output has two shapes**, and a client must branch on which it got.
 
-Project-scoped: `project {slug, name, repo?, stack?, notes?, links?, statuses}`, `task_counts`, `doing_tasks[]` (details, body cut at 1500 runes, brief FULL; children and trackers suppressed), `trackers[]?` (the parent + subtask rollup), `focus_tasks[]?` (today's plan only), `attention?` + `attention_note?`, `journals[]?` (counts only: `name, subject?, total, open`) + `journals_note?`, `timeline?` (the state whole, up to 20 entries after it, `since_omitted`, `verification`, `stale`, `note`), `executor_profile?` (a pointer string telling you to run `pm executor show`, not the profile).
+Project-scoped: `project {slug, name, repo?, stack?, notes?, links?, statuses}`, `task_counts`, `doing_tasks[]` (details, body cut at 1500 runes, brief FULL; children and trackers suppressed), `trackers[]?` (the parent + subtask rollup), `focus_tasks[]?` (today's plan only), `attention?` + `attention_note?`, `journals[]?` (counts only: `name, subject?, total, open`) + `journals_note?`, `timeline?` (the state whole, up to 20 entries after it, `since_omitted`, `verification`, `stale`, `note`), `executor_profile?` (a pointer string telling you to run `pm executor show`, not the profile). `plan?` = `{week, window?, today[] ({project, id, title, task?, refs?}, capped at 15), counts, note}` - today's open plan items and the week's counts, absent when the project has nothing planned.
 
-Cross-project: `projects[]` of `{slug, name, repo?, task_counts, doing_tasks[]? (summaries, briefs one-lined), trackers[]? (OPEN trackers as headers only - no `children`, `children_omitted: true` - a finished tracker is left out), timeline_state?}`, `focus_tasks[]?`, `attention?`, `note?`, `trackers_note?` (says where the child rollup went, present when any project has an open tracker).
+Cross-project: `projects[]` of `{slug, name, repo?, task_counts, doing_tasks[]? (summaries, briefs one-lined), trackers[]? (OPEN trackers as headers only - no `children`, `children_omitted: true` - a finished tracker is left out), timeline_state?}`, `focus_tasks[]?`, `attention?`, `note?`, `trackers_note?` (says where the child rollup went, present when any project has an open tracker). `plan?` is the same block across every project.
 
 The `attention` digest is `{wip, needs_me[], waiting[] (at most 10, no_reason rows first), waiting_total, stuck_projects[], counts{}, note?}` - the same queue the cockpit's home screen and `pm today` show, narrowed to the project when scoped. A row is `{section, severity, project, group, task_id?, title, status?, reason, waiting_for?, age_seconds (null = unknown), since?, flags[]?, actions[]}`.
 
@@ -259,6 +259,47 @@ A `[verified]` marker with no day or a future day is refused. Output `{project, 
 | `limit` | int | no | default 20, cap 200 |
 
 **Two shapes.** With no filter at all: the default read `{project, state, since[], stale, entries_since, days_since, total, verification?, note?}` - the latest state whole plus every entry after it, oldest first. With any of `since`, `kind` or `limit`: `{project, entries[], total, shown, note?}`, newest first. `verification` is `{verified, recheck, assumed, unmarked, recheck_lines[], note?}`; an unmarked line is never verified, a verified line 7 or more days old is due for a re-check.
+
+
+## Plan
+
+What the user intends to do, placed in windows of time; edited in place. Details in [plan.md](plan.md).
+
+### pm_plan_list
+
+| param | type | required | notes |
+|---|---|---|---|
+| `project` | string | no | omit for every active project at once |
+| `week` | string | no | `next`, a day `YYYY-MM-DD` or an ISO week `YYYY-Www`; default the current week |
+
+Output `{project?, week_start, week_end, week, today, windows?, overdue[], rows[], later[], counts, note?}`. A row is the item (`id`, `text?`, `kind`, `when`, `task?`, `refs?`, `status`, `moves?`, `created`, `closed?`) plus `project`, `title` (the text, else the linked task's title), `slot` (`overdue` / `day` / `week` / `later`), `day?`, `label` (the window in words) and `task_status?`. `overdue` = open items whose window ended before the CURRENT week; `counts` = `{today, week, overdue, later, done}`. An item linked to a `done` / `archived` task reads as done; nothing is written.
+
+### pm_plan_add
+
+| param | type | required | notes |
+|---|---|---|---|
+| `project` | string | yes | |
+| `text` | string | unless `task` | one line |
+| `when` | string | no | default this week; see the window values in [plan.md](plan.md) |
+| `task` | string | no | a pm task of the project, id or search query |
+| `refs` | []string | no | ticket keys, URLs, stored verbatim |
+| `kind` | string | no | `todo` (default) or `date` (needs `when` as a day) |
+
+Output `{project, item, window, note?}`. A `@name` the project does not define is accepted with a note: the item reads as `later` until the window exists.
+
+### pm_plan_update
+
+| param | type | required | notes |
+|---|---|---|---|
+| `project` | string | yes | |
+| `id` | string | yes | `p7` or `7` |
+| `text` | string | no | omit = keep |
+| `when` | string | no | omit = keep; a move to a later window increments `moves` |
+| `status` | string | no | `open` / `done` / `dropped` |
+| `task` | string | no | omit = keep, empty = unlink |
+| `refs` | []string | no | ADDED to the existing ones |
+
+Output as `pm_plan_add`; the note asks for a decision once an open item has been moved on three times. An unknown id is an error. There is no delete tool: an item added by mistake is removed with `pm plan rm`.
 
 ## Not tools
 

@@ -167,7 +167,7 @@ var knownProjectKeys = map[string]bool{
 	"name": true, "prefix": true, "path": true, "repo": true, "stack": true,
 	"links": true, "tags": true, "statuses": true, "notes": true,
 	"archived": true, "executor": true, "claude_config_dir": true,
-	"journals": true, "group": true, "slack": true,
+	"journals": true, "group": true, "slack": true, "plan": true,
 }
 
 // SlackConfig is a project's Slack mapping (Project.Slack).
