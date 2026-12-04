@@ -27,7 +27,7 @@ const subject = {
 describe('describeAction', () => {
   it('focus toggle words both directions', () => {
     const p = { kind: 'focus_toggle' as const, subject }
-    expect(describeAction(p, '', false).sentence).toMatch(/Puts atlas-158 on today's focus/)
+    expect(describeAction(p, '', false).sentence).toMatch(/Puts atlas-158 on today's plan/)
     expect(describeAction(p, '', true).confirmLabel).toBe('drop from focus')
     expect(describeAction(p, '', false).field).toBeUndefined()
     expect(describeAction(p, '').heading).toBe('atlas-158 ACME-1736')

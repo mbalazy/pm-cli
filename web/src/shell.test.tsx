@@ -694,7 +694,7 @@ describe('mutations go through the dialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Confirm' })
     expect(dialog).toHaveAttribute('open')
     expect(within(dialog).getByRole('heading')).toHaveTextContent('alpha-1 First')
-    expect(within(dialog).getByText(/Puts alpha-1 on today's focus/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Puts alpha-1 on today's plan/)).toBeInTheDocument()
     await user.keyboard('{Escape}')
     await vi.waitFor(() => expect(dialog).not.toHaveAttribute('open'))
     expect(posts).toHaveLength(0)
