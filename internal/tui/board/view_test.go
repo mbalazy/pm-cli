@@ -33,7 +33,7 @@ func TestStatusGlyphAligned(t *testing.T) {
 
 // TestViewArchiveRendersActiveToast covers pm-cli-67-2: viewArchive returned
 // sb.String() directly instead of wrapping it in applyToast like every other
-// view (viewBoard, viewDetail, viewFocus, viewExecutor, the picker) - so a
+// view (viewBoard, viewDetail, viewPlan, viewExecutor, the picker) - so a
 // failed restore/undo, or a clipboard confirmation, set toastMsg/toastExpiry
 // but the archive view never drew it.
 func TestViewArchiveRendersActiveToast(t *testing.T) {

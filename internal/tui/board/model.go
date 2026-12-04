@@ -52,11 +52,8 @@ func New(store storage.TaskStore, filterProject string) Model {
 		}
 	}
 
-	// reload() already loads the focus plan (guarded against a failed read);
-	// a second unguarded m.loadFocusPlan() here would defeat that guard right
-	// before handleStalePlan()'s own mutate+save.
+	// reload() also derives today's focus marks from the plan.
 	m.reload()
-	m.handleStalePlan()
 
 	ti := textinput.New()
 	ti.Prompt = "/ "
@@ -230,20 +227,8 @@ func (m *Model) reload() {
 	m.loadProjectCounts(allTasks)
 	m.fixCursors()
 
-	// focusTasks() lookup cache: rebuilt from the read we already did above, so
-	// focus navigation (view render + keypress handlers) never re-hits the store.
-	m.focusTaskLookup = make(map[string]*storage.Task, len(allTasks))
-	for _, t := range allTasks {
-		m.focusTaskLookup[t.Meta.ID] = t
-	}
-
-	// refresh focus plan: remove done/archived/deleted tasks. Skip the
-	// cleanup+save on a failed load - m.focusPlan is left at its last-known-
-	// good value, and saving it would silently overwrite a corrupt
-	// focus.yaml instead of surfacing the read error (see loadFocusPlan).
-	if m.loadFocusPlan() && m.focusPlan.Cleanup(allTasks) {
-		m.saveFocusPlan()
-	}
+	// Today's focus marks (★), derived from the plan.
+	m.loadFocusPlan()
 }
 
 // filterTasksByProject returns the subset of tasks belonging to slug. slug is

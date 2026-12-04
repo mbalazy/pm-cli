@@ -1,69 +1,99 @@
 package storage
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
-
-	"gopkg.in/yaml.v3"
+	"time"
 )
 
-// FocusPlan holds a cross-project ordered list of task IDs the user wants to focus on.
+// FocusPlan is "what is on for today" as the surfaces that predate the plan
+// read it: a day and an ordered list of task ids (the attention queue's focus
+// section, pm_context's focus_tasks, the cockpit's /api/focus, the board's ★).
+//
+// It used to be a file of its own (focus.yaml, a hand-kept list of task ids
+// for one day). It is now DERIVED from the plan (plan.go): the tasks linked
+// from the open plan items that stand on today. One place says what today
+// holds, and an item that is not a task - a meeting, a ticket - can stand on
+// today as well, which the old list could not hold. An old focus.yaml is
+// simply no longer read.
 type FocusPlan struct {
 	Date  string   `yaml:"date"`
 	Tasks []string `yaml:"tasks,omitempty"`
 }
 
-func focusPlanPath(rootDir string) string {
-	return filepath.Join(rootDir, "focus.yaml")
-}
-
-// ReadFocusPlan returns the focus plan. A missing focus.yaml (and missing
-// legacy daily.yaml) is not an error - it just means no plan exists yet, and
-// returns a zero FocusPlan. A focus.yaml that EXISTS but fails to read or
-// parse is a real error and is returned as such, rather than presenting as
-// "no focus list" and inviting a follow-up write to clobber it - the same
-// distinction ReadTasksFromDir draws for task files in this data dir.
-func ReadFocusPlan(rootDir string) (FocusPlan, error) {
-	path := focusPlanPath(rootDir)
-	data, err := os.ReadFile(path)
+// PlanFocus derives today's focus from the plans of every active project:
+// the task ids of the open, task-linked items whose day is now's day, in the
+// plan view's order. Date is today when there is at least one, else empty.
+func PlanFocus(store TaskStore, now time.Time) (FocusPlan, error) {
+	v, err := BuildPlanView(store, PlanViewOptions{Now: now})
 	if err != nil {
-		if !os.IsNotExist(err) {
-			return FocusPlan{}, fmt.Errorf("reading focus plan: %w", err)
-		}
-		// Migration: try legacy daily.yaml
-		data, err = os.ReadFile(filepath.Join(rootDir, "daily.yaml"))
-		if err != nil {
-			if os.IsNotExist(err) {
-				return FocusPlan{}, nil
-			}
-			return FocusPlan{}, fmt.Errorf("reading legacy focus plan: %w", err)
-		}
+		return FocusPlan{}, err
 	}
 	var fp FocusPlan
-	if err := yaml.Unmarshal(data, &fp); err != nil {
-		return FocusPlan{}, fmt.Errorf("parsing focus plan: %w", err)
+	seen := map[string]bool{}
+	for _, r := range v.Rows {
+		if r.Day != v.Today || r.Status != PlanOpen || r.Task == "" || seen[r.Task] {
+			continue
+		}
+		seen[r.Task] = true
+		fp.Tasks = append(fp.Tasks, r.Task)
+	}
+	if len(fp.Tasks) > 0 {
+		fp.Date = v.Today
 	}
 	return fp, nil
 }
 
-func WriteFocusPlan(rootDir string, plan FocusPlan) error {
-	data, err := yaml.Marshal(&plan)
+// TogglePlanToday puts a task on today's plan or takes it off - the board's
+// and the cockpit's `t`. On: an open item already linked to the task is moved
+// to today, else a new task-linked item is added. Off: the item goes back to
+// "this week, no day"; one that was only ever a bare link made by this toggle
+// (no text of its own, never moved) is removed, so toggling twice leaves no
+// trace. Self-locking; never call it while holding LockProject.
+func TogglePlanToday(store TaskStore, slug, taskID string, now time.Time) (focused bool, err error) {
+	release, err := store.LockProject(slug)
 	if err != nil {
-		return err
+		return false, err
 	}
-	path := focusPlanPath(rootDir)
-	if err := atomicWriteFile(path, data, 0644); err != nil {
-		return err
+	defer release()
+	dir := store.ProjectDir(slug)
+	pf, err := ReadPlan(dir)
+	if err != nil {
+		return false, err
 	}
-	// Migration: remove legacy daily.yaml after successful write
-	legacy := filepath.Join(rootDir, "daily.yaml")
-	if _, err := os.Stat(legacy); err == nil {
-		os.Remove(legacy)
+	today := now.Format(stampDateLayout)
+	var linked *PlanItem
+	for i := range pf.Items {
+		it := &pf.Items[i]
+		if it.Task != taskID || it.Status != PlanOpen {
+			continue
+		}
+		if it.When == today {
+			// Off.
+			if it.Text == "" && it.Moves == 0 && it.Created == today {
+				pf.Items = append(pf.Items[:i], pf.Items[i+1:]...)
+			} else {
+				it.When = isoWeekString(now)
+			}
+			return false, WritePlan(dir, pf)
+		}
+		if linked == nil {
+			linked = it
+		}
 	}
-	return nil
+	if linked != nil {
+		var windows []PlanWindow
+		if p, perr := store.GetProject(slug); perr == nil && p.Plan != nil {
+			windows = p.Plan.Windows
+		}
+		if err := linked.SetWhen(today, windows); err != nil {
+			return false, err
+		}
+	} else if _, err := pf.Add(PlanItem{Task: taskID, When: today}, now); err != nil {
+		return false, err
+	}
+	return true, WritePlan(dir, pf)
 }
 
+// Contains reports whether the task is on the plan.
 func (fp *FocusPlan) Contains(id string) bool {
 	for _, t := range fp.Tasks {
 		if t == id {
@@ -71,55 +101,4 @@ func (fp *FocusPlan) Contains(id string) bool {
 		}
 	}
 	return false
-}
-
-func (fp *FocusPlan) Toggle(id string) {
-	if fp.Contains(id) {
-		fp.Remove(id)
-	} else {
-		fp.Tasks = append(fp.Tasks, id)
-	}
-}
-
-func (fp *FocusPlan) Remove(id string) {
-	for i, t := range fp.Tasks {
-		if t == id {
-			fp.Tasks = append(fp.Tasks[:i], fp.Tasks[i+1:]...)
-			return
-		}
-	}
-}
-
-func (fp *FocusPlan) Swap(i, j int) {
-	if i < 0 || j < 0 || i >= len(fp.Tasks) || j >= len(fp.Tasks) {
-		return
-	}
-	fp.Tasks[i], fp.Tasks[j] = fp.Tasks[j], fp.Tasks[i]
-}
-
-func (fp *FocusPlan) IsStale() bool {
-	return fp.Date != "" && fp.Date != Today()
-}
-
-// Cleanup removes task IDs that are not found in allTasks or have status done/archived.
-// Returns true if any tasks were removed.
-func (fp *FocusPlan) Cleanup(allTasks []*Task) bool {
-	lookup := make(map[string]*Task, len(allTasks))
-	for _, t := range allTasks {
-		lookup[t.Meta.ID] = t
-	}
-	var kept []string
-	for _, id := range fp.Tasks {
-		t, ok := lookup[id]
-		if !ok {
-			continue
-		}
-		if t.Meta.Status == StatusDone || t.Meta.Status == StatusArchived {
-			continue
-		}
-		kept = append(kept, id)
-	}
-	changed := len(kept) != len(fp.Tasks)
-	fp.Tasks = kept
-	return changed
 }

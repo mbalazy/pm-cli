@@ -12,8 +12,8 @@ import (
 // hiding every column (the V menu) and then pressing m/M panicked with
 // "integer divide by zero" (forward, via the modulo) or "index out of range
 // [-1]" (back). The fix guards INSIDE doMoveForward/doMoveBack themselves, so
-// every entry point is safe - including update_detail.go's and
-// update_modes.go's updateFocus, which never had their own per-site guard.
+// every entry point is safe - including update_detail.go's, which never had
+// its own per-site guard.
 func TestDoMoveGuardsEmptyStatuses(t *testing.T) {
 	hideAllColumns := func(t *testing.T, m *Model) {
 		t.Helper()
@@ -109,54 +109,6 @@ func TestDoMoveGuardsEmptyStatuses(t *testing.T) {
 			m2, ok := res.(Model)
 			if !ok {
 				t.Fatalf("updateDetail returned %T, want Model", res)
-			}
-			if !strings.Contains(m2.toastMsg, "no visible columns") {
-				t.Errorf("toastMsg = %q, want 'no visible columns'", m2.toastMsg)
-			}
-		}()
-	})
-
-	t.Run("focus view m does not panic with zero columns", func(t *testing.T) {
-		m := newBoardModel(t, &storage.Task{Meta: storage.TaskMeta{ID: "p-1", Title: "A", Status: storage.StatusTodo}})
-		hideAllColumns(t, m)
-		m.focusPlan.Tasks = []string{"p-1"}
-		m.rebuildFocusSet()
-		m.focusCursor = 0
-
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					t.Fatalf("focus key %q panicked: %v", "m", r)
-				}
-			}()
-			res, _ := m.updateFocus(keyMsg("m"))
-			m2, ok := res.(Model)
-			if !ok {
-				t.Fatalf("updateFocus returned %T, want Model", res)
-			}
-			if !strings.Contains(m2.toastMsg, "no visible columns") {
-				t.Errorf("toastMsg = %q, want 'no visible columns'", m2.toastMsg)
-			}
-		}()
-	})
-
-	t.Run("focus view M does not panic with zero columns", func(t *testing.T) {
-		m := newBoardModel(t, &storage.Task{Meta: storage.TaskMeta{ID: "p-1", Title: "A", Status: storage.StatusDoing}})
-		hideAllColumns(t, m)
-		m.focusPlan.Tasks = []string{"p-1"}
-		m.rebuildFocusSet()
-		m.focusCursor = 0
-
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					t.Fatalf("focus key %q panicked: %v", "M", r)
-				}
-			}()
-			res, _ := m.updateFocus(keyMsg("M"))
-			m2, ok := res.(Model)
-			if !ok {
-				t.Fatalf("updateFocus returned %T, want Model", res)
 			}
 			if !strings.Contains(m2.toastMsg, "no visible columns") {
 				t.Errorf("toastMsg = %q, want 'no visible columns'", m2.toastMsg)

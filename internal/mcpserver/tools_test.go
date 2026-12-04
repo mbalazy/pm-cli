@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -450,10 +451,9 @@ func TestUpdateProjectArchived(t *testing.T) {
 
 func TestCrossProjectContextWrapsProjectsAndFocusTasks(t *testing.T) {
 	store, task := setupMCPTestStore(t)
-	storage.WriteFocusPlan(store.RootDir(), storage.FocusPlan{
-		Date:  storage.Today(),
-		Tasks: []string{task.Meta.ID},
-	})
+	if _, err := storage.TogglePlanToday(store, "test", task.Meta.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 
 	result, _, err := crossProjectContext(store, "")
 	if err != nil {

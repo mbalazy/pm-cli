@@ -333,20 +333,22 @@ func TestFocus(t *testing.T) {
 	if len(m["task_ids"].([]any)) != 0 || len(m["tasks"].([]any)) != 0 {
 		t.Fatalf("empty plan: %v", m)
 	}
-	if err := storage.WriteFocusPlan(store.RootDir(), storage.FocusPlan{Date: storage.Today(), Tasks: []string{"t-1", "t-2"}}); err != nil {
-		t.Fatal(err)
+	for _, id := range []string{"t-1", "t-2"} {
+		if _, err := storage.TogglePlanToday(store, "test", id, time.Now()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	m = getJSON(t, srv.URL+"/api/focus", 200)
 	if m["date"] != storage.Today() || len(m["task_ids"].([]any)) != 2 || len(m["tasks"].([]any)) != 2 {
 		t.Fatalf("plan: %v", m)
 	}
-	// a stale plan keeps its ids but expands no tasks (same gate as pm_context)
-	if err := storage.WriteFocusPlan(store.RootDir(), storage.FocusPlan{Date: "2020-01-01", Tasks: []string{"t-1"}}); err != nil {
+	// a task planned for an earlier day is not on today's focus
+	if _, err := storage.TogglePlanToday(store, "test", "t-2", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	m = getJSON(t, srv.URL+"/api/focus", 200)
-	if len(m["task_ids"].([]any)) != 1 || len(m["tasks"].([]any)) != 0 {
-		t.Fatalf("stale plan: %v", m)
+	if len(m["task_ids"].([]any)) != 1 || len(m["tasks"].([]any)) != 1 {
+		t.Fatalf("after taking t-2 off: %v", m)
 	}
 }
 
@@ -697,12 +699,12 @@ func TestMutations(t *testing.T) {
 		}
 	})
 
-	t.Run("focus toggle round-trips through focus.yaml", func(t *testing.T) {
+	t.Run("focus toggle round-trips through the plan", func(t *testing.T) {
 		m := postJSON(t, srv.URL+"/api/focus/toggle", `{"task_id":"t-2"}`, 200)
 		if m["focused"] != true || m["date"] != storage.Today() {
 			t.Fatalf("result = %v", m)
 		}
-		fp, err := storage.ReadFocusPlan(store.RootDir())
+		fp, err := storage.PlanFocus(store, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

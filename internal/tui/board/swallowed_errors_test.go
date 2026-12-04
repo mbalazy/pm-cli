@@ -31,23 +31,7 @@ func TestLinksMenuOpenFailureToasts(t *testing.T) {
 	}
 }
 
-// TestSaveFocusPlanToastsOnWriteFailure covers pm-cli-74-2: saveFocusPlan
-// discarded WriteFocusPlan's error, so a failed write silently reverted the
-// user's reorder/hide on the next reload() with no explanation.
-func TestSaveFocusPlanToastsOnWriteFailure(t *testing.T) {
-	store := &storage.Store{Root: t.TempDir()}
-	// Put a directory where focus.yaml would be written, so the write fails.
-	if err := os.MkdirAll(filepath.Join(store.Root, "focus.yaml"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	m := &Model{store: store}
-	m.saveFocusPlan()
-	if !strings.Contains(m.toastMsg, "focus plan") {
-		t.Errorf("toastMsg = %q, want it to mention the focus plan write failure", m.toastMsg)
-	}
-}
-
-// TestSaveTUIStateToastsOnWriteFailure is saveFocusPlan's sibling for the
+// TestSaveTUIStateToastsOnWriteFailure covers the
 // project-picker's hidden/order state (update_picker.go).
 func TestSaveTUIStateToastsOnWriteFailure(t *testing.T) {
 	store := &storage.Store{Root: t.TempDir()}

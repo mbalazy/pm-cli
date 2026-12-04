@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 )
@@ -20,40 +21,33 @@ type ToggleFocusResult struct {
 	TaskIDs []string `json:"task_ids"`
 }
 
-// ToggleFocus adds the task to today's focus plan or removes it - the board's
-// `t` key, over the same storage.FocusPlan. The task must exist in some
-// active project (the id is global, focus.yaml is cross-project), otherwise
-// a *ValidationError. A plan from an earlier day is carried over the way the
-// board does it on open (`handleStalePlan`): dropped ids and finished tasks
-// are cleaned out and the date becomes today, so a toggle never appends to
-// yesterday's list. Best-effort on the write, no lock: focus.yaml sits at the
-// root, outside any project, and the board writes it lock-free too.
+// ToggleFocus puts the task on today's plan or takes it off - the board's and
+// the cockpit's `t` key, over storage.TogglePlanToday. The task must exist in
+// some active project (the id is global), otherwise storage.ErrTaskNotFound.
+// The result keeps the shape the cockpit reads: whether the task is on today
+// now, and the ids of every task that is.
 func ToggleFocus(store storage.TaskStore, in ToggleFocusInput) (*ToggleFocusResult, error) {
 	if in.TaskID == "" {
 		return nil, validation(fmt.Errorf("task_id is required"))
 	}
-	if _, err := findTaskAnywhere(store, in.TaskID); err != nil {
-		return nil, err
-	}
-	plan, err := storage.ReadFocusPlan(store.RootDir())
+	t, err := findTaskAnywhere(store, in.TaskID)
 	if err != nil {
 		return nil, err
 	}
-	if plan.Date == "" || plan.IsStale() {
-		if all, err := store.GetAllTasks(); err == nil {
-			plan.Cleanup(all)
-		}
-		plan.Date = storage.Today()
+	now := time.Now()
+	focused, err := storage.TogglePlanToday(store, t.Project, t.Meta.ID, now)
+	if err != nil {
+		return nil, err
 	}
-	plan.Toggle(in.TaskID)
-	if err := storage.WriteFocusPlan(store.RootDir(), plan); err != nil {
+	plan, err := storage.PlanFocus(store, now)
+	if err != nil {
 		return nil, err
 	}
 	ids := plan.Tasks
 	if ids == nil {
 		ids = []string{}
 	}
-	return &ToggleFocusResult{TaskID: in.TaskID, Focused: plan.Contains(in.TaskID), Date: plan.Date, TaskIDs: ids}, nil
+	return &ToggleFocusResult{TaskID: in.TaskID, Focused: focused, Date: storage.Today(), TaskIDs: ids}, nil
 }
 
 // findTaskAnywhere resolves an exact task id across the active projects.

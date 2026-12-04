@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 )
@@ -125,17 +126,18 @@ func TruncateBody(s string, max int) string {
 	return string(r[:max]) + "\n… [body truncated - use pm_get_task for the full body]"
 }
 
-// FocusTaskSummaries expands today's focus plan into one-line-brief
-// summaries of its still-open tasks; nil when there is no plan for today.
+// FocusTaskSummaries expands today's focus - the tasks linked from the open
+// plan items standing on today (storage.PlanFocus) - into one-line-brief
+// summaries of the still-open ones; nil when today holds no task.
 func FocusTaskSummaries(store storage.TaskStore) []TaskSummary {
-	fp, err := storage.ReadFocusPlan(store.RootDir())
+	fp, err := storage.PlanFocus(store, time.Now())
 	if err != nil {
 		// Best-effort supplementary section: never fail the whole context
-		// call over a corrupt focus.yaml, but don't swallow it either.
-		fmt.Fprintf(os.Stderr, "pm: skipping unreadable focus plan: %v\n", err)
+		// call over an unreadable plan, but don't swallow it either.
+		fmt.Fprintf(os.Stderr, "pm: skipping unreadable plan: %v\n", err)
 		return nil
 	}
-	if fp.Date != storage.Today() || len(fp.Tasks) == 0 {
+	if len(fp.Tasks) == 0 {
 		return nil
 	}
 	allTasks, _ := store.GetAllTasks()

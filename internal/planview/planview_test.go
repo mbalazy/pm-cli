@@ -148,6 +148,28 @@ func TestRenderEmptyAndStyle(t *testing.T) {
 	}
 }
 
+func TestRenderCursorAndHeader(t *testing.T) {
+	lines := Render(view(), Options{Selected: func(r *storage.PlanRow) bool { return r.ID == "p3" }})
+	headers := 0
+	for i, l := range lines {
+		if l.Header {
+			headers++
+			if !strings.Contains(l.Text, "[Wed]") || !strings.Contains(lines[i+1].Text, "9.12") {
+				t.Errorf("the header line is the weekday row, the dates follow: %q / %q", l.Text, lines[i+1].Text)
+			}
+		}
+	}
+	if headers != 1 {
+		t.Errorf("exactly one header line, got %d", headers)
+	}
+	if got := lineOf(t, lines, "p3"); !strings.HasPrefix(got, "▸ ") {
+		t.Errorf("the selected row is led by the cursor: %q", got)
+	}
+	if got := lineOf(t, lines, "p1"); strings.HasPrefix(got, "▸") {
+		t.Errorf("only the selected row carries the cursor: %q", got)
+	}
+}
+
 func TestRowTitleCarriesTaskAndRefs(t *testing.T) {
 	r := row("acme", "p1", "alert screen", storage.PlanSlotWeek, "", storage.PlanOpen)
 	r.Task = "acme-12"

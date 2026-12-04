@@ -122,62 +122,6 @@ func (m Model) viewArchive() string {
 	return m.applyToast(sb.String())
 }
 
-func (m Model) viewFocus() string {
-	var sb strings.Builder
-
-	sb.WriteString(titleStyle.Render("pm focus"))
-	sb.WriteString("\n")
-
-	dateLabel := m.focusPlan.Date
-	if dateLabel == "" {
-		dateLabel = storage.Today()
-	}
-	sb.WriteString(helpStyle.Render("  " + dateLabel))
-	sb.WriteString("\n\n")
-
-	tasks := m.focusTasks()
-	if len(tasks) == 0 {
-		sb.WriteString(helpStyle.Render("  No focused tasks."))
-		sb.WriteString("\n")
-		sb.WriteString(helpStyle.Render("  Press t on any task in the board to add it."))
-		sb.WriteString("\n")
-	} else {
-		listHeight := m.height - 10
-		if listHeight < 3 {
-			listHeight = 3
-		}
-		cardWidth := m.width - 8
-		if cardWidth > 100 {
-			cardWidth = 100
-		}
-		if cardWidth < 20 {
-			cardWidth = 20 // a very narrow terminal clips, but must not panic
-		}
-		for i, t := range tasks {
-			if i >= listHeight {
-				break
-			}
-			isSelected := i == m.focusCursor
-			var card string
-			if m.zoomed {
-				card = renderZoomCard(t, cardWidth, isSelected, "", "")
-			} else {
-				card = renderCard(t, cardWidth, isSelected, "", "")
-			}
-			sb.WriteString(lipgloss.NewStyle().PaddingLeft(2).Render(card))
-			sb.WriteString("\n")
-		}
-	}
-
-	sb.WriteString("\n")
-	help := helpStyle.Render(fmt.Sprintf(
-		"focus: %d  ↑/↓ navigate  t/X remove  C-j/C-k reorder  m move  d done  o detail  ; zoom  esc back",
-		len(tasks)))
-	sb.WriteString(help)
-
-	return m.applyToast(sb.String())
-}
-
 func (m Model) viewProjectPicker() string {
 	title := lipgloss.NewStyle().Bold(true).Foreground(highlight).Render("Projects")
 	dimStyle := lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#A49FA5", Dark: "#777777"})

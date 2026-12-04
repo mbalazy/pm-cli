@@ -98,7 +98,7 @@ const (
 const (
 	FlagNoReason  = "no_reason"  // a waiting task with no waiting_for - an ALARM, not a blank
 	FlagHighlight = "highlight"  // waiting longer than waiting_highlight_days
-	FlagStale     = "stale_plan" // a focus row carried over from an older plan
+	FlagStale     = "stale_plan" // no longer emitted: focus is derived from the plan, which has no stale day (kept for clients that style it)
 )
 
 // AttentionRow is ONE shape for every section, so a renderer has one row
@@ -330,7 +330,7 @@ func BuildAttention(store TaskStore, cfg *CockpitConfig, opts AttentionOptions) 
 		views = append(views, v)
 	}
 
-	focus, focusErr := ReadFocusPlan(store.RootDir())
+	focus, focusErr := PlanFocus(store, now)
 	if focusErr != nil {
 		focus = FocusPlan{}
 	}
@@ -697,41 +697,33 @@ func onStatus(s TaskStatus, list []TaskStatus) bool {
 
 // --- focus ---
 
-// focusRows lists the plan in its own order. An older plan is carried over
-// the way the board does it (FocusPlan.Cleanup drops closed and vanished
-// tasks); its rows carry FlagStale so the header can say "from <date>".
+// focusRows lists today's focus - the tasks linked from the open plan items
+// standing on today (PlanFocus) - in the plan's order.
 func focusRows(views []*projectView, focus FocusPlan, now time.Time) []AttentionRow {
 	if len(focus.Tasks) == 0 {
 		return nil
 	}
-	var all []*Task
 	byID := map[string]*projectView{}
 	for _, v := range views {
-		all = append(all, v.tasks...)
 		for id := range v.byID {
 			byID[id] = v
 		}
 	}
-	plan := focus
-	plan.Cleanup(all)
-	// Against the injected clock, not FocusPlan.IsStale's wall clock.
-	stale := plan.Date != "" && plan.Date != now.Format("2006-01-02")
 	var rows []AttentionRow
-	for _, id := range plan.Tasks {
+	for _, id := range focus.Tasks {
 		v := byID[id]
 		if v == nil {
 			continue
 		}
 		t := v.byID[id]
+		if t.Meta.Status == StatusDone || t.Meta.Status == StatusArchived {
+			continue
+		}
 		r := AttentionRow{
 			Section: SectionFocus, Severity: SeverityInfo, Project: v.slug, Group: v.group,
 			TaskID: t.Meta.ID, Title: t.Meta.Title, Status: string(t.Meta.Status),
-			Reason:  "on today's focus",
+			Reason:  "on today's plan",
 			Actions: taskActions(t),
-		}
-		if stale {
-			r.Reason = "on the focus plan from " + focus.Date
-			r.Flags = append(r.Flags, FlagStale)
 		}
 		r.Since, r.AgeSeconds = ageFrom(t.Meta.StatusChanged, now)
 		rows = append(rows, r)

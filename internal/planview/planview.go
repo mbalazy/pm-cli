@@ -33,6 +33,8 @@ const (
 	Dropped
 	Date
 	Overdue
+	// Cursor is the selection mark and the title of the selected row.
+	Cursor
 )
 
 // Line is one rendered line. Row is the item the line stands for, nil for
@@ -40,6 +42,9 @@ const (
 type Line struct {
 	Text string
 	Row  *storage.PlanRow
+	// Header marks the first of the two column-header lines (the weekday
+	// names; the dates follow), so a scrolling surface can pin them.
+	Header bool
 }
 
 // Options shapes a render.
@@ -51,6 +56,24 @@ type Options struct {
 	Scope string
 	// Style colours a piece; nil = plain text.
 	Style func(Token, string) string
+	// Selected says which row carries the cursor; nil = none. The selected
+	// row is led by "▸" and its title is tagged Cursor.
+	Selected func(*storage.PlanRow) bool
+}
+
+// lead is the two cells every row starts with.
+func (o Options) lead(r *storage.PlanRow) seg {
+	if o.Selected != nil && o.Selected(r) {
+		return seg{Cursor, "▸ "}
+	}
+	return seg{Plain, "  "}
+}
+
+func (o Options) titleTok(r *storage.PlanRow, tok Token) Token {
+	if o.Selected != nil && o.Selected(r) {
+		return Cursor
+	}
+	return tok
 }
 
 // Marks in the cells.
@@ -193,10 +216,10 @@ func Render(v *storage.PlanView, opts Options) []Line {
 				tw = minTitle
 			}
 			out = append(out, Line{Row: r, Text: opts.join(
-				seg{Plain, "  "},
+				opts.lead(r),
 				seg{Project, proj},
 				seg{Dim, pad(r.ID, idWidth)},
-				seg{Overdue, pad(rowTitle(*r), tw)},
+				seg{opts.titleTok(r, Overdue), pad(rowTitle(*r), tw)},
 				seg{Dim, "  " + tail},
 			)})
 		}
@@ -218,7 +241,7 @@ func Render(v *storage.PlanView, opts Options) []Line {
 		h2 = append(h2, seg{tok, center(d.Format("2.1"), dayColWidth)})
 	}
 	h1 = append(h1, seg{Dim, center("week", weekColWidth)}, seg{Dim, " later"})
-	add(opts.join(h1...))
+	out = append(out, Line{Text: opts.join(h1...), Header: true})
 	add(opts.join(h2...))
 
 	// Rows, grouped by project: the week's rows first, then the later ones.
@@ -266,9 +289,9 @@ func Render(v *storage.PlanView, opts Options) []Line {
 				titleTok = Dim
 			}
 			segs := []seg{
-				{Plain, "  "},
+				opts.lead(r),
 				{Dim, pad(r.ID, idWidth)},
-				{titleTok, pad(rowTitle(*r), titleWidth)},
+				{opts.titleTok(r, titleTok), pad(rowTitle(*r), titleWidth)},
 			}
 			for i := 0; i < days; i++ {
 				cell, ctok := markEmpty, Dim

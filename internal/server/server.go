@@ -438,7 +438,7 @@ type focusResult struct {
 }
 
 func (h *handler) focus(w http.ResponseWriter, r *http.Request) {
-	fp, err := storage.ReadFocusPlan(h.store.RootDir())
+	fp, err := storage.PlanFocus(h.store, time.Now())
 	if err != nil {
 		writeResult(w, nil, err)
 		return

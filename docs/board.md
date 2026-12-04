@@ -14,7 +14,7 @@ The `view` enum in `internal/tui/board/types.go` has eight members. Detail and p
 | detail | one task: the frontmatter head, the run dashboard when the task has one, the body with Spec and Log headers, subtask table for a tracker | `o`, `enter`, `space` on a card | `o`, `q`, `esc` |
 | archive | the project's archived tasks | `ctrl+a` | `esc`, `ctrl+a` |
 | project info | project.yaml rendered: path, stack, repo, notes, links, statuses | `i` | `o`, `esc`, `q` |
-| focus | today's focus plan (`focus.yaml`) as a list | `T` | `esc`, `T` |
+| plan | the week's plan as a matrix - a row per plan item, a column per day, then `week` and `later`; the open items from earlier weeks on top ([plan.md](plan.md)) | `T` | `esc`, `q`, `T` |
 | executor | the live transcript of a task's run or acceptance, one tab per worker session | `W` on a task or a run row, `enter` in the runs view | `esc`, `q`, `o` |
 | runs | every executor run and acceptance across projects, local and remote | `R` | `esc`, `q`, `R` |
 | report | the acceptance report markdown (`<tracker>.finish.md`) | `F` in detail or in the runs view | `esc`, `q`, `o`, `F` |
@@ -29,12 +29,12 @@ The shared key map, in the order `internal/tui/common/keys.go` declares it. "whe
 | `↓` / `j` | move down | every list |
 | `←` / `h` | previous column | board |
 | `→` / `l` | next column | board |
-| `enter` | open detail (in the runs view: open the agent view) | board, archive, focus, runs, pickers |
-| `o` | open / close detail | board, detail, archive, focus, runs, executor, report |
-| `space` | toggle (detail from a card, hide in the project picker) | board, archive, focus, runs, project picker |
-| `m` | move task forward one status | board, detail, focus, select mode |
-| `M` | move task back one status | board, detail, focus, select mode |
-| `d` | mark done (confirm) | board, detail, focus, select mode |
+| `enter` | open detail (in the runs view: open the agent view) | board, archive, runs, pickers |
+| `o` | open / close detail | board, detail, archive, runs, executor, report |
+| `space` | toggle (detail from a card, hide in the project picker) | board, archive, runs, project picker |
+| `m` | move task forward one status | board, detail, select mode |
+| `M` | move task back one status | board, detail, select mode |
+| `d` | mark done (confirm) | board, detail, select mode |
 | `a` | add a task (title, then id) | board |
 | `e` | edit the file in `$EDITOR` (the report in the report view) | board, detail, report |
 | `L` | links menu | board, detail, project info |
@@ -44,32 +44,32 @@ The shared key map, in the order `internal/tui/common/keys.go` declares it. "whe
 | `q` | quit (confirm) / back | everywhere |
 | `esc` | back / clear the filter | everywhere |
 | `?` | help, filterable with `/` | board |
-| `X` | delete task (confirm) | board, archive, select mode; remove from focus in the focus view |
+| `X` | delete task (confirm) | board, archive, select mode |
 | `g` | jump to top | every list |
 | `G` | jump to bottom | every list |
-| `y` | yank the task id to the clipboard | board, detail, focus, select mode, pickers |
-| `Y` | yank menu: branch, id, title, file path, last session, every link | board, detail, focus, select mode |
+| `y` | yank the task id to the clipboard | board, detail, select mode, pickers |
+| `Y` | yank menu: branch, id, title, file path, last session, every link | board, detail, select mode |
 | `A` | archive task (confirm) | board, detail, select mode |
 | `ctrl+a` | archive view on / off | board, archive |
 | `r` | restore (archive view); refresh elsewhere | archive, board, detail, runs, executor, report |
 | `i` | project info | board, project picker |
-| `u` | undo the last status change | board, archive, focus |
-| `w` | mark waiting (confirm) | board, detail, focus, select mode |
+| `u` | undo the last status change | board, archive |
+| `w` | mark waiting (confirm) | board, detail, select mode |
 | `v` | select mode (multi-select); verbose in the executor view | board, executor |
 | `V` | column visibility menu | board |
 | `ctrl+d` | half page down | board, runs, report |
 | `ctrl+u` | half page up | board, runs, report |
-| `;` | zoom toggle (one column full width) | board, focus |
-| `ctrl+k` | reorder the task up (scroll up 10 in the executor view) | board, focus, project picker, executor |
-| `ctrl+j` | reorder the task down (scroll down 10 in the executor view) | board, focus, project picker, executor |
-| `c` | launch menu for Claude Code (cycle agents inside it with `@`) | board, detail, project info, focus, project picker |
+| `;` | zoom toggle (one column full width) | board |
+| `ctrl+k` | reorder the task up (scroll up 10 in the executor view) | board, project picker, executor |
+| `ctrl+j` | reorder the task down (scroll down 10 in the executor view) | board, project picker, executor |
+| `c` | launch menu for Claude Code (cycle agents inside it with `@`) | board, detail, project info, project picker |
 | `x` | launch menu for the executor (`pm work` / `pm run-epic`) | board, detail |
 | `W` | watch the task's run; inside the executor view: switch between the run and its acceptance | board, detail, executor |
 | `K` | kill a live run (confirm) | board, detail, executor |
 | `F` | acceptance report | detail, runs, report |
 | `P` | project picker | board |
-| `t` | toggle the task on today's focus plan (in the runs view: open the task's detail) | board, focus, runs |
-| `T` | focus view | board, focus |
+| `t` | toggle the task on today's plan - the ★ on its card (in the runs view: open the task's detail; in the plan view: move the item to today) | board, plan, runs |
+| `T` | plan view | board, plan |
 | `R` | runs view | board, runs |
 
 Not in the shared map but bound in place:
@@ -93,7 +93,7 @@ Clipboard: `pbcopy` on macOS, `xclip -selection clipboard` or `xsel --clipboard 
 
 **Archive.** Footer: `archived: N  ↑/↓ navigate  r restore  u undo  X delete  o detail  esc back`. `r` moves a task back to the first project status.
 
-**Focus.** Footer: `focus: N  ↑/↓ navigate  t/X remove  C-j/C-k reorder  m move  d done  o detail  ; zoom  esc back`. The list is today's `focus.yaml`; reordering writes the plan back.
+**Plan.** Footer: `esc back · j/k item · h/l column · t today · n next week · m move to… · d done · x drop · a add · tab project · [ ] week`. The matrix is the one `pm plan` prints (`internal/planview`), with a cursor: `h`/`l` walk the item under it from column to column (the days on screen, then `week`, then `later`; an item from earlier weeks enters at `week`), `t` puts it on today, `n` on next week, `m` asks for any window, `d` closes or reopens it, `x` drops it, `a` adds a line to the viewed week (in the project the view is narrowed to, else the project of the item under the cursor). `tab` / `shift+tab` step through all projects and each one, `[` / `]` step a week back and forward, `0` returns to the current week, `r` re-reads. Opened from a project tab the view starts narrowed to that project.
 
 **Select mode.** `v` marks cards; the bar becomes ` SELECT: N selected ` with `v toggle  m/M move  d done  w wait  A archive  X del  y yank  Y menu  esc`. The status moves apply to every selected card; bulk delete asks `press X again to delete N tasks`.
 
@@ -107,7 +107,7 @@ Clipboard: `pbcopy` on macOS, `xclip -selection clipboard` or `xsel --clipboard 
 
 Six actions need the same key twice: `d` done, `w` waiting, `X` delete, `A` archive, `q` quit, `K` kill. The first press arms the action and prints a red prompt on the line above the status bar (`press d again to mark done`, `press K again to stop the run` naming which run); any other key disarms it (`internal/tui/board/update.go`). The kill prompt names the run it targets because a run and its acceptance are one keystroke apart and otherwise look the same.
 
-`u` undoes the last status mutation from the board, archive or focus view by writing back a snapshot of the task taken before the change (`snapshotTask` and `doUndo` in `internal/tui/board/actions.go`). It restores the file wholesale, `status_changed` included, which is what undoing a move means: it is the one status write that deliberately does not re-stamp. Only the last action is kept; a second `u` says `nothing to undo`.
+`u` undoes the last status mutation from the board or archive view by writing back a snapshot of the task taken before the change (`snapshotTask` and `doUndo` in `internal/tui/board/actions.go`). It restores the file wholesale, `status_changed` included, which is what undoing a move means: it is the one status write that deliberately does not re-stamp. Only the last action is kept; a second `u` says `nothing to undo`.
 
 ## Overlays
 

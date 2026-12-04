@@ -14,7 +14,8 @@ import (
 // is approximated to the cutoff's day), executor journal lines
 // (start/end/killed/crashed), acceptance run-states, and the focus plan.
 type PMSource struct {
-	// Root is the pm root, for focus.yaml; empty = the focus plan is skipped.
+	// Root is the pm root, for today's focus (derived from the projects'
+	// plans); empty = it is skipped.
 	Root string
 }
 
@@ -55,7 +56,9 @@ func (s *PMSource) Fetch(ctx context.Context, from, to time.Time, projects []Pro
 		out = append(out, s.acceptanceEvents(p, from, to)...)
 	}
 	if s.Root != "" {
-		if fp, err := storage.ReadFocusPlan(s.Root); err == nil && fp.Date != "" {
+		// Today's focus is derived from the plan (storage.PlanFocus): the
+		// tasks linked from the open plan items standing on today.
+		if fp, err := storage.PlanFocus(&storage.Store{Root: s.Root}, time.Now()); err == nil && fp.Date != "" {
 			if day, ok := storage.ParseStamp(fp.Date); ok && !day.Before(fromDay) && day.Before(to) && len(fp.Tasks) > 0 {
 				out = append(out, Event{
 					ID: EventID("pm", "focus", fp.Date, strings.Join(fp.Tasks, ",")), TS: day.Format(time.RFC3339),

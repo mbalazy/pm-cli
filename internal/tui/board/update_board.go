@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/mbalazy/pm-cli/internal/service"
 	"github.com/mbalazy/pm-cli/internal/storage"
 	"github.com/mbalazy/pm-cli/internal/tui/common"
 )
@@ -71,7 +72,7 @@ var boardKeys = []boardKey{
 	{[]*key.Binding{&common.Keys.WatchExecutor}, withTask((*Model).boardWatchRun)},
 	{[]*key.Binding{&common.Keys.KillRun}, onTask((*Model).boardKillRun)},
 	{[]*key.Binding{&common.Keys.Focus}, withTask((*Model).boardToggleFocus)},
-	{[]*key.Binding{&common.Keys.FocusView}, func(m *Model) tea.Cmd { m.currentView = viewFocus; m.focusCursor = 0; return nil }},
+	{[]*key.Binding{&common.Keys.FocusView}, func(m *Model) tea.Cmd { m.openPlanView(); return nil }},
 	{[]*key.Binding{&common.Keys.RunsView}, func(m *Model) tea.Cmd { m.openRunsView(); return nil }},
 	{[]*key.Binding{&common.Keys.Help}, func(m *Model) tea.Cmd { m.showHelp = true; return nil }},
 	{[]*key.Binding{&common.Keys.Add}, (*Model).boardAdd},
@@ -372,21 +373,18 @@ func (m *Model) boardKillRun(t *storage.Task) tea.Cmd {
 }
 
 func (m *Model) boardToggleFocus(t *storage.Task) {
-	m.focusPlan.Toggle(t.Meta.ID)
-	added := m.focusPlan.Contains(t.Meta.ID)
-	m.focusPlan.Date = storage.Today()
-	// Toast set only on a successful save - otherwise the unconditional
-	// "Added/Removed" text + 2s expiry clobbers the error toast
-	// saveFocusPlan just set (message and its 15s expiry both).
-	if m.saveFocusPlan() {
-		if added {
-			m.toastMsg = "Added to focus"
-		} else {
-			m.toastMsg = "Removed from focus"
-		}
-		m.toastExpiry = time.Now().Add(2 * time.Second)
+	res, err := service.ToggleFocus(m.store, service.ToggleFocusInput{TaskID: t.Meta.ID})
+	if err != nil {
+		m.showErrorToast("plan", err)
+		return
 	}
-	m.rebuildFocusSet()
+	if res.Focused {
+		m.toastMsg = "On today's plan"
+	} else {
+		m.toastMsg = "Off today's plan"
+	}
+	m.toastExpiry = time.Now().Add(2 * time.Second)
+	m.loadFocusPlan()
 }
 
 func (m *Model) boardAdd() tea.Cmd {
