@@ -30,7 +30,7 @@ const META: Record<string, SectionMeta> = {
   },
   focus: {
     title: "Today's focus",
-    why: 'focus.yaml, your order · t = drop from focus',
+    why: "today's plan · t = take off today",
     empty: 'No focus plan for today.',
   },
   in_progress: {
