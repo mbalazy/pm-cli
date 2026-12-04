@@ -720,11 +720,16 @@ func sortPlanRows(rows []PlanRow) {
 }
 
 func planSortKey(r PlanRow) string {
-	if r.Day != "" {
-		return r.Day
+	// Days first, in order; then the week's undated items; then by where the
+	// window starts; an item with no place on the calendar last.
+	switch {
+	case r.Day != "":
+		return "0" + r.Day
+	case r.Slot == PlanSlotWeek:
+		return "1"
 	}
 	if from, _, ok := PlanWhenRange(r.When, nil); ok {
-		return from.Format(stampDateLayout) + "~"
+		return "2" + from.Format(stampDateLayout)
 	}
-	return "~"
+	return "3"
 }

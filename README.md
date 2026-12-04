@@ -9,7 +9,7 @@
 ## What you get
 
 - **Files you can read.** A task is one markdown file with YAML frontmatter next to its project's `project.yaml`. Each field has a write rule that survives many sessions: the brief overwrites, links merge, the Spec zone is rewritten in place, the Log zone only ever grows. `grep` works, `git` works, any editor is a client. [data-model.md](docs/data-model.md)
-- **An MCP server.** `pm mcp` gives the agent 14 tools: context at session start, tasks, projects, journals, timeline. Stdio, so any MCP client can register it; Claude Code and Codex are the two with an install recipe below. It runs on an output budget, because a rollup paid at every session start is paid every time. [mcp.md](docs/mcp.md)
+- **An MCP server.** `pm mcp` gives the agent 17 tools: context at session start, tasks, projects, journals, timeline, plan. Stdio, so any MCP client can register it; Claude Code and Codex are the two with an install recipe below. It runs on an output budget, because a rollup paid at every session start is paid every time. [mcp.md](docs/mcp.md)
 - **A board.** `pm` opens a kanban TUI with per-project tabs and vim keys: eight views, from the columns to a live worker transcript, and a launch menu that starts a Claude Code, Codex or executor session on a task and links it back. [board.md](docs/board.md)
 - **A cockpit.** `pm serve` is a JSON API plus a React app. Its home screen is Today: one attention queue computed from local files - failed runs, work that landed with no acceptance, tasks waiting on a person, stuck projects. A change feed answers "what happened since yesterday evening" from pm's files, `git` and GitHub. No auth, no TLS; bind it to localhost. [cockpit.md](docs/cockpit.md)
 - **Solo: one session, a queue, nobody watching.** The cockpit's Runs screen starts a Claude Code background session (`claude --bg`, Claude Code 2.1.272 or newer) in the project's checkout with the `/solo` skill and the queue you typed; you can `claude attach` to it from any terminal. pm reads the shift's state file and report back from `.shift/`, lists the shift under `/runs`, shows the report at `/solo/<project>/<shift>` and keeps a closed shift on Today for 14 days. The skill itself - the per-task procedure and its guard hook - lives in [mbalazy/claude-skills](https://github.com/mbalazy/claude-skills), not in this repository. [solo-and-batch.md](docs/solo-and-batch.md)
@@ -88,7 +88,7 @@ A personal tool, in daily use since February 2026; releases are one line each in
 |---|---|
 | [docs/cli.md](docs/cli.md) | every command and flag |
 | [docs/data-model.md](docs/data-model.md) | the files: task fields and write rules, `project.yaml`, `config.yaml`, the attention queue |
-| [docs/mcp.md](docs/mcp.md) | the 14 tools as a reference |
+| [docs/mcp.md](docs/mcp.md) | the 17 tools as a reference |
 | [docs/board.md](docs/board.md) | the TUI: views, keys, launchers |
 | [docs/cockpit.md](docs/cockpit.md) | `pm serve`: screens, routes, then the design record |
 | [docs/journals-and-timeline.md](docs/journals-and-timeline.md) | the two per-project records |

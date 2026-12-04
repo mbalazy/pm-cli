@@ -32,6 +32,7 @@ Three invariants hold for everything below:
 | `.pm.lock` | the flock file for the project lock |
 | `.journal/<name>.jsonl` | one subsystem journal per declared name, append-only |
 | `.timeline/<YYYY-MM>.jsonl` | the project timeline, one file per month of the entry's own timestamp |
+| `.plan/plan.yaml` | the project's plan: `next_id` + `items` (id, text, kind, when, task, refs, status, moves, created, closed), rewritten whole under the project lock - see [plan.md](plan.md) |
 | `.executor/<id>.json` | live run-state of a `pm work` / `pm run-epic` run, rewritten whole on every heartbeat |
 | `.executor/<id>.log` | that run's stdout and stderr |
 | `.executor/<id>.finish.json`, `.finish.log`, `.finish.md` | the acceptance run's state, log and markdown report |

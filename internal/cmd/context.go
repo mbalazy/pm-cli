@@ -81,6 +81,19 @@ func newContextCmd(store storage.TaskStore) *cobra.Command {
 					fmt.Printf("## Journals: %s\n", journalPointer(counts))
 				}
 			}
+			// The plan: today's open items and the week's counts; the matrix
+			// is `pm plan`.
+			if v, perr := storage.BuildPlanView(store, storage.PlanViewOptions{Projects: []string{slug}}); perr == nil {
+				c := v.Counts
+				if c.Today+c.Week+c.Overdue+c.Later > 0 {
+					fmt.Printf("## Plan: %d today, %d open this week, %d later, %d from earlier weeks (pm plan %s)\n", c.Today, c.Week, c.Later, c.Overdue, slug)
+					for _, r := range v.Rows {
+						if r.Day == v.Today && r.Status == storage.PlanOpen {
+							fmt.Printf("  • %s  %s\n", r.ID, r.Title)
+						}
+					}
+				}
+			}
 			return nil
 		},
 	}
