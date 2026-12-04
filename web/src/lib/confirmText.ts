@@ -260,9 +260,7 @@ export function describeAction(
     case 'focus_toggle':
       return {
         ...base,
-        sentence: focused
-          ? `Drops ${id} from today's focus.`
-          : `Puts ${id} on today's focus (focus.yaml).`,
+        sentence: focused ? `Drops ${id} from today's focus.` : `Puts ${id} on today's plan.`,
         confirmLabel: focused ? 'drop from focus' : 'add to focus',
       }
     case 'set_waiting_for':
