@@ -62,7 +62,7 @@ func ExitCode(err error) int {
 	switch {
 	case errors.As(err, &iv), errors.As(err, &ve), errors.Is(err, storage.ErrAmbiguousTask):
 		return ExitUsage
-	case errors.Is(err, storage.ErrTaskNotFound), errors.Is(err, storage.ErrProjectNotFound):
+	case errors.Is(err, storage.ErrTaskNotFound), errors.Is(err, storage.ErrProjectNotFound), errors.Is(err, storage.ErrPlanItemNotFound):
 		return ExitNotFound
 	case errors.As(err, &ce):
 		return ExitConflict

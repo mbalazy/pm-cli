@@ -1,5 +1,5 @@
 // Package mcpserver is `pm mcp`: the stdio MCP server Claude Code registers,
-// 14 tools over the same internal/service functions the HTTP API calls. The
+// 17 tools over the same internal/service functions the HTTP API calls. The
 // handlers are deliberately thin - decode, call, respond - and every
 // parameter description an agent reads comes from the service package's
 // argument structs rather than a second copy here.
