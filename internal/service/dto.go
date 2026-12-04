@@ -178,8 +178,11 @@ type ProjectContextResult struct {
 	FocusTasks      []TaskSummary          `json:"focus_tasks,omitempty"`
 	Journals        []storage.JournalCount `json:"journals,omitempty"`
 	JournalsNote    string                 `json:"journals_note,omitempty"`
-	Project         ProjectMeta            `json:"project"`
-	TaskCounts      map[string]int         `json:"task_counts"`
+	// Plan is today's open plan items plus the week's counts; absent when
+	// the project has nothing planned.
+	Plan       *PlanContext   `json:"plan,omitempty"`
+	Project    ProjectMeta    `json:"project"`
+	TaskCounts map[string]int `json:"task_counts"`
 	// Timeline is the project timeline's default read under a budget; absent
 	// when the project has no timeline entries.
 	Timeline *TimelineContext  `json:"timeline,omitempty"`
@@ -209,7 +212,10 @@ type CrossProjectContextResult struct {
 	Attention  *AttentionDigest `json:"attention,omitempty"`
 	FocusTasks []TaskSummary    `json:"focus_tasks,omitempty"`
 	Note       string           `json:"note,omitempty"`
-	Projects   []ProjectSummary `json:"projects"`
+	// Plan is today's open plan items across every project plus the week's
+	// counts; absent when nothing is planned anywhere.
+	Plan     *PlanContext     `json:"plan,omitempty"`
+	Projects []ProjectSummary `json:"projects"`
 	// TrackersNote says where the child rollup went; set only when some
 	// project has an open tracker (see trackerHeaders).
 	TrackersNote string `json:"trackers_note,omitempty"`

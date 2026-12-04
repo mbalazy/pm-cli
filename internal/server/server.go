@@ -256,7 +256,7 @@ func statusFor(err error) int {
 	switch {
 	case errors.As(err, &ve):
 		return http.StatusBadRequest
-	case errors.Is(err, storage.ErrTaskNotFound), errors.Is(err, storage.ErrProjectNotFound):
+	case errors.Is(err, storage.ErrTaskNotFound), errors.Is(err, storage.ErrProjectNotFound), errors.Is(err, storage.ErrPlanItemNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, storage.ErrAmbiguousTask):
 		return http.StatusBadRequest

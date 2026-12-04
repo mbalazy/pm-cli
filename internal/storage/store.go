@@ -42,6 +42,9 @@ var ErrAmbiguousTask = errors.New("ambiguous task")
 var (
 	ErrTaskNotFound    = errors.New("task not found")
 	ErrProjectNotFound = errors.New("project not found")
+	// ErrPlanItemNotFound: a plan item (or a plan window) a caller named
+	// does not exist in the project.
+	ErrPlanItemNotFound = errors.New("not found in the plan")
 )
 
 type Store struct {

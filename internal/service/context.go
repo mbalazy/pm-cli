@@ -100,6 +100,8 @@ func ProjectContext(store storage.TaskStore, slug string) (*ProjectContextResult
 	// stays small because the stale signal asks for a new state at 10 entries.
 	result.Timeline = contextTimeline(store.ProjectDir(slug), time.Now())
 
+	result.Plan = planContext(store, slug, time.Now())
+
 	result.FocusTasks = FocusTaskSummaries(store)
 	result.Attention, result.AttentionNote = contextAttention(store, AttentionInput{Project: slug})
 	return result, nil
@@ -191,6 +193,7 @@ func CrossProjectContext(store storage.TaskStore, note string) (*CrossProjectCon
 	output := &CrossProjectContextResult{
 		Projects:   result,
 		FocusTasks: FocusTaskSummaries(store),
+		Plan:       planContext(store, "", time.Now()),
 	}
 	noteParts := []string{}
 	if note != "" {
