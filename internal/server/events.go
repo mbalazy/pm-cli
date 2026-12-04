@@ -114,6 +114,9 @@ func (h *handler) snapshots() map[string]snapshot {
 				return strings.HasSuffix(name, ".md") || name == "project.yaml"
 			}) + "|" + dirShape(storage.TimelineDir(dir), func(name string) bool {
 				return strings.HasSuffix(name, ".jsonl")
+			}) + "|" + dirShape(storage.PlanDir(dir), func(name string) bool {
+				// A plan edit moves today's focus and the plan screen.
+				return name == "plan.yaml"
 			}),
 			runs: dirShape(filepath.Join(dir, ".executor"), func(name string) bool {
 				// Run-states, acceptance states and claims all live here;

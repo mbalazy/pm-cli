@@ -22,7 +22,8 @@ from earlier weeks in their own block until each is moved or dropped;
 nothing rolls over by itself. Named windows (a sprint, "Week 4") are a
 `plan: windows:` list in project.yaml, edited with `pm plan window`. Over
 MCP: `pm_plan_list`, `pm_plan_add`, `pm_plan_update`, and a `plan` block in
-`pm_context`. The board's `T` opens the same matrix with a cursor. The old
+`pm_context`. The board's `T` opens the same matrix with a cursor, and the
+cockpit has it as the Plan screen (`/plan`, key `5`). The old
 plan of the day is replaced: today's focus (the board's star, the attention
 queue's `focus` section, `/api/focus`) is derived from the plan items
 standing on today, and `focus.yaml` is no longer read.

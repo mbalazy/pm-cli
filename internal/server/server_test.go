@@ -1359,3 +1359,30 @@ func TestReportWaitsForACleanRefresh(t *testing.T) {
 		t.Fatalf("after the clean refresh = %v", m)
 	}
 }
+
+func TestPlanEndpoints(t *testing.T) {
+	store := newTestStore(t)
+	srv := newServer(t, store, Options{})
+	m := getJSON(t, srv.URL+"/api/plan", 200)
+	if len(m["rows"].([]any)) != 0 || m["today"] != storage.Today() {
+		t.Fatalf("empty plan: %v", m)
+	}
+	m = postJSON(t, srv.URL+"/api/plan/test", `{"text":"call the client","when":"today"}`, 200)
+	item := m["item"].(map[string]any)
+	if item["id"] != "p1" || item["when"] != storage.Today() {
+		t.Fatalf("added: %v", m)
+	}
+	m = getJSON(t, srv.URL+"/api/plan?project=test", 200)
+	rows := m["rows"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["title"] != "call the client" || m["project"] != "test" {
+		t.Fatalf("plan: %v", m)
+	}
+	m = postJSON(t, srv.URL+"/api/plan/test/p1", `{"status":"done"}`, 200)
+	if m["item"].(map[string]any)["status"] != "done" {
+		t.Fatalf("closed: %v", m)
+	}
+	postJSON(t, srv.URL+"/api/plan/test/p1", `{"when":"whenever"}`, 400)
+	postJSON(t, srv.URL+"/api/plan/test/p9", `{"status":"done"}`, 404)
+	postJSON(t, srv.URL+"/api/plan/nope", `{"text":"x"}`, 404)
+	getJSON(t, srv.URL+"/api/plan?week=nonsense", 400)
+}

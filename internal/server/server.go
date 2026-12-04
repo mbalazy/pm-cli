@@ -160,6 +160,7 @@ func NewHandler(store storage.TaskStore, opts Options) *Handler {
 	mux.HandleFunc("GET /api/runs", h.runRows)
 	mux.HandleFunc("GET /api/runs/{project}/{id}/plan", h.runPlan)
 	mux.HandleFunc("GET /api/focus", h.focus)
+	mux.HandleFunc("GET /api/plan", h.plan)
 	mux.HandleFunc("GET /api/attention", h.attention)
 	mux.HandleFunc("GET /api/changes", h.changes)
 	mux.HandleFunc("GET /api/report", h.getReport)
@@ -175,6 +176,8 @@ func NewHandler(store storage.TaskStore, opts Options) *Handler {
 	mux.HandleFunc("POST /api/changes/seen", requireClient(h.seen))
 	mux.HandleFunc("POST /api/tasks/{project}/{id}", requireClient(h.updateTask))
 	mux.HandleFunc("POST /api/focus/toggle", requireClient(h.toggleFocus))
+	mux.HandleFunc("POST /api/plan/{project}", requireClient(h.planAdd))
+	mux.HandleFunc("POST /api/plan/{project}/{id}", requireClient(h.planUpdate))
 	mux.HandleFunc("POST /api/projects/{slug}", requireClient(h.updateProject))
 	mux.HandleFunc("POST /api/settings", requireClient(h.updateSettings))
 	mux.HandleFunc("POST /api/runs/{project}/{id}/{action}", requireClient(h.runAction))
@@ -495,6 +498,37 @@ func (h *handler) toggleFocus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := service.ToggleFocus(h.store, in)
+	writeResult(w, res, err)
+}
+
+// plan is pm_plan_list over HTTP: GET /api/plan[?project=][&week=] - one
+// week's plan (the matrix the terminal draws), for one project or all.
+func (h *handler) plan(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	res, err := service.PlanList(h.store, service.PlanListInput{Project: q.Get("project"), Week: q.Get("week")})
+	writeResult(w, res, err)
+}
+
+// planAdd is pm_plan_add: POST /api/plan/{project} with its fields.
+func (h *handler) planAdd(w http.ResponseWriter, r *http.Request) {
+	var in service.PlanAddInput
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	in.Project = r.PathValue("project")
+	res, err := service.PlanAdd(h.store, in)
+	writeResult(w, res, err)
+}
+
+// planUpdate is pm_plan_update: POST /api/plan/{project}/{id} - move an item
+// to another window, close, drop or reopen it. The path names the item.
+func (h *handler) planUpdate(w http.ResponseWriter, r *http.Request) {
+	var in service.PlanUpdateInput
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	in.Project, in.ID = r.PathValue("project"), r.PathValue("id")
+	res, err := service.PlanUpdate(h.store, in)
 	writeResult(w, res, err)
 }
 

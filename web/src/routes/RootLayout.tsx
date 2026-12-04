@@ -55,6 +55,7 @@ export function RootLayout() {
     changes: () => void navigate({ to: '/changes' }),
     runs: () => void navigate({ to: '/runs' }),
     review: () => void navigate({ to: '/review' }),
+    plan: () => void navigate({ to: '/plan' }),
     settings: () => void navigate({ to: '/settings' }),
   })
 

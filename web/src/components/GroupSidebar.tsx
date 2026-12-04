@@ -4,6 +4,7 @@ import {
   CircleDashed,
   CircleX,
   Eye,
+  CalendarDays,
   GitPullRequest,
   Hourglass,
   Newspaper,
@@ -57,6 +58,7 @@ const SCREEN_ICON: Record<string, React.ComponentType<LucideProps>> = {
   '/changes': Activity,
   '/runs': Play,
   '/review': GitPullRequest,
+  '/plan': CalendarDays,
   '/settings': Settings2,
 }
 
