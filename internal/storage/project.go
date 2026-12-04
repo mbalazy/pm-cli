@@ -64,6 +64,9 @@ type Project struct {
 	// separate account/config (e.g. a company Team account in its own dir).
 	// "~" is expanded. See ResolveClaudeConfigDir.
 	ClaudeConfigDir string `yaml:"claude_config_dir,omitempty"`
+	// Plan holds the named windows this project plans in (sprints, numbered
+	// weeks - see plan.go). Nil = the project plans in calendar weeks.
+	Plan *PlanConfig `yaml:"plan,omitempty"`
 }
 
 // GroupSlug is the group this project belongs to on the cockpit: its own
