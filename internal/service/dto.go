@@ -68,15 +68,17 @@ type ListTasksResult struct {
 // TaskDetail is the full shape of a task (GetTask, mutation results).
 type TaskDetail struct {
 	TaskSummary
-	Created    string   `json:"created"`
-	Body       string   `json:"body,omitempty"`
-	Sessions   []string `json:"sessions,omitempty"`
-	DependsOn  []string `json:"depends_on,omitempty"`
-	Mode       string   `json:"mode,omitempty"`
-	Model      string   `json:"model,omitempty"`
-	EpicMode   string   `json:"epic_mode,omitempty"`
-	FinishMode string   `json:"finish_mode,omitempty"`
-	Runtime    string   `json:"runtime,omitempty"`
+	Created string `json:"created"`
+	Body    string `json:"body,omitempty"`
+	// BodyOmitted counts the body runes a GetTask view left out (0 = whole).
+	BodyOmitted int      `json:"body_omitted,omitempty"`
+	Sessions    []string `json:"sessions,omitempty"`
+	DependsOn   []string `json:"depends_on,omitempty"`
+	Mode        string   `json:"mode,omitempty"`
+	Model       string   `json:"model,omitempty"`
+	EpicMode    string   `json:"epic_mode,omitempty"`
+	FinishMode  string   `json:"finish_mode,omitempty"`
+	Runtime     string   `json:"runtime,omitempty"`
 }
 
 // ToSummary converts a task to its listing shape.
@@ -123,7 +125,7 @@ func TruncateBody(s string, max int) string {
 	if len(r) <= max {
 		return s
 	}
-	return string(r[:max]) + "\n… [body truncated - use pm_get_task for the full body]"
+	return string(r[:max]) + "\n… [body truncated - use pm_get_task (body=full) for the full body]"
 }
 
 // FocusTaskSummaries expands today's focus - the tasks linked from the open

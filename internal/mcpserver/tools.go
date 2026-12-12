@@ -82,7 +82,7 @@ func registerTools(s *mcp.Server, store storage.TaskStore) {
 	// pm_get_task
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "pm_get_task",
-		Description: "Get full task details including body content.",
+		Description: "Get a task: every field whole, and its body as the `body` view asks - by default the whole Spec plus the newest part of the Log (body_omitted counts what was left out). Pass body=full for the whole Log, body=spec for the Spec only.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in getTaskInput) (*mcp.CallToolResult, any, error) {
 		return respond(service.GetTask(store, in))
 	})

@@ -48,8 +48,9 @@ A rollup that runs at every session start is paid for every time, so the readers
 | `ContextTimelineLimit` | 20 | entries after the state in `pm_context`; the state itself is whole |
 | `ContextWaitingLimit` | 10 | waiting rows in `pm_context`'s attention digest |
 | brief line | 120 runes | first non-blank line of a brief, in list and tracker rows |
+| `GetTaskLogTail` | 4000 runes | the Log in `pm_get_task`'s default `tail` view; the Spec and every other field are whole |
 
-`pm_get_task` is unbounded.
+`pm_get_task` is unbounded only with `body: "full"`.
 
 ## Tasks and projects
 
@@ -67,14 +68,15 @@ Output `{tasks[], total, shown, note?}`. A task row is a **summary**: `id, title
 
 ### pm_get_task
 
-Full task including the body. Fuzzy `task_id`.
+A task, every field whole, the body as `body` asks. Fuzzy `task_id`.
 
-| param | type | required |
-|---|---|---|
-| `project` | string | yes |
-| `task_id` | string | yes |
+| param | type | required | notes |
+|---|---|---|---|
+| `project` | string | yes | |
+| `task_id` | string | yes | |
+| `body` | string | no | `tail` (default): the whole Spec plus the newest ~4000 characters of the Log, started at a line, behind a `… [N earlier Log characters omitted ...]` line; `spec`: the Spec only; `full`: the whole body. Anything else is an error |
 
-Output: a **detail** = the summary fields plus `created, body?, sessions?, depends_on?, mode?, model?, epic_mode?, finish_mode?, runtime?`.
+Output: a **detail** = the summary fields plus `created, body?, body_omitted?, sessions?, depends_on?, mode?, model?, epic_mode?, finish_mode?, runtime?`. `body_omitted` counts the body characters the view left out (absent = the whole body). The cockpit's `GET /api/tasks/{project}/{id}` always returns the whole body.
 
 ### pm_context
 
