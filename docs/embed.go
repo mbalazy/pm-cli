@@ -17,6 +17,15 @@ import _ "embed"
 //go:embed agent-guide.md
 var AgentGuide string
 
+// AgentGuideShort is the same contract cut to the behaviour rules an agent
+// needs every turn (session start, when to act, brief, body zones, closing,
+// the key invariants), for an instructions file loaded into every request;
+// it points at `pm docs guide` for the rest. Same markers, so the refresh
+// step is the same: `pm docs guide --short`.
+//
+//go:embed agent-guide-short.md
+var AgentGuideShort string
+
 // TaskAuthoring is the task-authoring ruleset the agent guide tells agents to
 // read before pm_add_task (spec/body/brief/links content, ONLY-VERIFIED-FACTS,
 // task hygiene).
