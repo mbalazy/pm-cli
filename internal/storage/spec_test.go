@@ -117,3 +117,25 @@ func countOccurrences(s, sub string) int {
 	}
 	return n
 }
+
+func TestSplitSpecLog(t *testing.T) {
+	block := SpecStart + "\nthe spec\n" + SpecEnd
+	cases := []struct {
+		name, body, spec, log string
+		ok                    bool
+	}{
+		{"spec then log", block + "\n\nentry 1\n\nentry 2\n", block, "entry 1\n\nentry 2", true},
+		{"spec only", block, block, "", true},
+		{"text before and after the block", "old note\n\n" + block + "\n\nnew entry", block, "old note\n\nnew entry", true},
+		{"no markers: all Log", "just a log\n", "", "just a log", false},
+		{"end before start: all Log", SpecEnd + " x " + SpecStart, "", SpecEnd + " x " + SpecStart, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			spec, log, ok := SplitSpecLog(c.body)
+			if spec != c.spec || log != c.log || ok != c.ok {
+				t.Errorf("got (%q, %q, %v), want (%q, %q, %v)", spec, log, ok, c.spec, c.log, c.ok)
+			}
+		})
+	}
+}

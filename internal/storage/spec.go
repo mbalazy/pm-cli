@@ -55,6 +55,29 @@ func ExtractSpec(body string) string {
 	return strings.TrimSpace(body[start+len(SpecStart) : end])
 }
 
+// SplitSpecLog splits body into its Spec block (markers included) and its Log
+// (everything outside the markers, the part before the block first). ok is
+// false when there is no well-formed Spec block: the whole body is then Log.
+func SplitSpecLog(body string) (spec, log string, ok bool) {
+	start := strings.Index(body, SpecStart)
+	end := strings.Index(body, SpecEnd)
+	if start == -1 || end == -1 || end <= start {
+		return "", strings.TrimSpace(body), false
+	}
+	spec = body[start : end+len(SpecEnd)]
+	before := strings.TrimSpace(body[:start])
+	after := strings.TrimSpace(body[end+len(SpecEnd):])
+	switch {
+	case before == "":
+		log = after
+	case after == "":
+		log = before
+	default:
+		log = before + "\n\n" + after
+	}
+	return spec, log, true
+}
+
 // ExtractSection returns the trimmed content of the first markdown section whose
 // "## " heading matches heading (case-insensitive), from the line after the
 // heading up to the next "## " heading or EOF. Returns "" when not found.

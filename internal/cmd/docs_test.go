@@ -7,15 +7,15 @@ import (
 )
 
 // runDocs executes `pm docs <topic>` against a buffer and returns the output.
-func runDocs(t *testing.T, topic string) string {
+func runDocs(t *testing.T, topic string, flags ...string) string {
 	t.Helper()
 	root := NewRootCmd()
 	var buf bytes.Buffer
 	root.SetOut(&buf)
 	root.SetErr(&buf)
-	root.SetArgs([]string{"docs", topic})
+	root.SetArgs(append([]string{"docs", topic}, flags...))
 	if err := root.Execute(); err != nil {
-		t.Fatalf("pm docs %s: %v", topic, err)
+		t.Fatalf("pm docs %s %v: %v", topic, flags, err)
 	}
 	return buf.String()
 }
@@ -62,5 +62,44 @@ func TestDocsAuthoringPrintsRules(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("pm docs authoring output missing %q", want)
 		}
+	}
+}
+
+// The short form is what an instructions file loaded into every request
+// takes: the same markers (so the refresh step is unchanged), the rules an
+// agent needs every turn, a pointer to the full guide for the rest - and a
+// size ratchet, because the point of it is what it does not carry.
+func TestDocsGuideShort(t *testing.T) {
+	out := runDocs(t, "guide", "--short")
+	for _, want := range []string{
+		"<!-- pm:agent-guide:start",
+		"<!-- pm:agent-guide:end -->",
+		"pm_context",
+		"`attention` block",
+		"waiting_for",
+		"**Brief**",
+		"spec:start/end",
+		"a merged PR closes the task, everything else the user closes",
+		"body: \"full\"",
+		"pm docs guide",
+		"pm docs authoring",
+		"never the state alone",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("pm docs guide --short output missing %q", want)
+		}
+	}
+	if strings.Contains(out, "Claude Code") {
+		t.Errorf("the short guide names Claude Code; the guide is client-neutral")
+	}
+	const maxShort = 4500
+	if len(out) > maxShort {
+		t.Errorf("short guide is %d bytes, over the %d budget - cut it, or move the rule to the full guide", len(out), maxShort)
+	}
+	if full := runDocs(t, "guide"); len(out)*3 > len(full) {
+		t.Errorf("short guide (%d) is not under a third of the full one (%d)", len(out), len(full))
+	}
+	if got := runDocs(t, "claude", "--short"); got != out {
+		t.Errorf("pm docs claude --short and pm docs guide --short differ")
 	}
 }

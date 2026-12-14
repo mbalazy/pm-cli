@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -138,6 +139,90 @@ func TestGetTask(t *testing.T) {
 	if _, err := GetTask(store, GetTaskInput{Project: "test", TaskID: "nope"}); err == nil {
 		t.Fatal("expected not found")
 	}
+	var ve *ValidationError
+	if _, err := GetTask(store, GetTaskInput{Project: "test", TaskID: "t-1", Body: "everything"}); !errors.As(err, &ve) {
+		t.Fatalf("unknown body view: want *ValidationError, got %v", err)
+	}
+}
+
+// logEntries builds a Log of n dated entries, each one line of width runes.
+func logEntries(n, width int) string {
+	var b strings.Builder
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			b.WriteString("\n\n")
+		}
+		line := fmt.Sprintf("entry %03d ", i)
+		b.WriteString(line + strings.Repeat("ż", width-len([]rune(line))))
+	}
+	return b.String()
+}
+
+func TestViewBody(t *testing.T) {
+	spec := storage.SpecStart + "\nthe spec\n" + storage.SpecEnd
+	longLog := logEntries(100, 80) // ~8 200 runes, multi-byte on purpose
+	long := spec + "\n\n" + longLog
+	short := spec + "\n\nentry 1\n\nentry 2"
+
+	t.Run("full returns the body byte for byte", func(t *testing.T) {
+		got, omitted, err := ViewBody(long, BodyFull)
+		if err != nil || got != long || omitted != 0 {
+			t.Fatalf("full: omitted %d, err %v, same %v", omitted, err, got == long)
+		}
+	})
+	t.Run("tail of a short Log is the whole body", func(t *testing.T) {
+		got, omitted, _ := ViewBody(short, BodyTail)
+		if got != short || omitted != 0 {
+			t.Fatalf("got %q omitted %d", got, omitted)
+		}
+	})
+	t.Run("tail keeps the Spec whole and the newest Log from a line start", func(t *testing.T) {
+		got, omitted, err := ViewBody(long, BodyTail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(got, spec+"\n\n… [") {
+			t.Fatalf("spec + marker must lead: %q", got[:120])
+		}
+		if !strings.HasSuffix(got, strings.Split(longLog, "\n\n")[99]) {
+			t.Fatal("the newest entry must close the tail")
+		}
+		rest := strings.SplitN(got, "]\n\n", 2)[1]
+		if !strings.HasPrefix(rest, "entry ") {
+			t.Fatalf("tail must start at an entry, got %q", rest[:20])
+		}
+		kept := len([]rune(rest))
+		if kept > GetTaskLogTail || omitted != len([]rune(longLog))-kept {
+			t.Fatalf("kept %d omitted %d of %d", kept, omitted, len([]rune(longLog)))
+		}
+		if !strings.Contains(got, fmt.Sprintf("[%d earlier Log characters omitted", omitted)) {
+			t.Fatal("marker must name the omitted count")
+		}
+	})
+	t.Run("spec drops the Log and counts it", func(t *testing.T) {
+		got, omitted, _ := ViewBody(long, BodySpec)
+		if got != spec || omitted != len([]rune(longLog)) {
+			t.Fatalf("got %q omitted %d", got, omitted)
+		}
+	})
+	t.Run("no Spec block: tail is all Log", func(t *testing.T) {
+		got, omitted, _ := ViewBody(longLog, BodyTail)
+		if !strings.HasPrefix(got, "… [") || omitted == 0 || strings.Contains(got, storage.SpecStart) {
+			t.Fatalf("got %q omitted %d", got[:60], omitted)
+		}
+	})
+	t.Run("one long line keeps the rune cut", func(t *testing.T) {
+		line := strings.Repeat("a", GetTaskLogTail*2)
+		got, omitted, _ := ViewBody(line, BodyTail)
+		if omitted != GetTaskLogTail || !strings.HasSuffix(got, strings.Repeat("a", GetTaskLogTail)) {
+			t.Fatalf("omitted %d", omitted)
+		}
+	})
+	t.Run("unknown view", func(t *testing.T) {
+		if _, _, err := ViewBody(long, "head"); err == nil {
+			t.Fatal("want error")
+		}
+	})
 }
 
 func TestContext(t *testing.T) {
@@ -168,7 +253,7 @@ func TestContext(t *testing.T) {
 		if d.Brief != "brief a\nbrief b" {
 			t.Fatalf("project-scoped brief must stay full: %q", d.Brief)
 		}
-		if len([]rune(d.Body)) > ContextBodyLimit+100 || !strings.HasSuffix(d.Body, "[body truncated - use pm_get_task for the full body]") {
+		if len([]rune(d.Body)) > ContextBodyLimit+100 || !strings.HasSuffix(d.Body, "[body truncated - use pm_get_task (body=full) for the full body]") {
 			t.Fatalf("body not capped: len %d", len(d.Body))
 		}
 		if len(pc.Trackers) != 1 || pc.Trackers[0].ID != "b-1" {

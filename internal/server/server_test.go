@@ -230,7 +230,8 @@ func TestConfig(t *testing.T) {
 }
 
 func TestTasks(t *testing.T) {
-	srv := newServer(t, newTestStore(t), Options{})
+	srvStore := newTestStore(t)
+	srv := newServer(t, srvStore, Options{})
 
 	t.Run("list has the MCP shape", func(t *testing.T) {
 		m := getJSON(t, srv.URL+"/api/tasks?project=test", 200)
@@ -260,6 +261,23 @@ func TestTasks(t *testing.T) {
 		m = getJSON(t, srv.URL+"/api/tasks?project=nope", 404)
 		if !strings.Contains(m["error"].(string), `project not found: "nope"`) {
 			t.Fatalf("error = %v", m["error"])
+		}
+	})
+
+	t.Run("the cockpit gets the whole body, never the agents' tail", func(t *testing.T) {
+		long := storage.SpecStart + "\nspec\n" + storage.SpecEnd + "\n\n" + strings.Repeat("log line\n", 2000)
+		task := &storage.Task{
+			Meta:     storage.TaskMeta{ID: "t-9", Title: "Long", Status: storage.StatusTodo, Created: "2025-01-01"},
+			Body:     long,
+			FilePath: filepath.Join(srvStore.Root, "test", "t-9.md"),
+			Project:  "test",
+		}
+		if err := storage.WriteTask(task); err != nil {
+			t.Fatal(err)
+		}
+		m := getJSON(t, srv.URL+"/api/tasks/test/t-9", 200)
+		if body, _ := m["body"].(string); strings.TrimSpace(body) != strings.TrimSpace(long) || m["body_omitted"] != nil {
+			t.Fatalf("body len %d, omitted %v", len(body), m["body_omitted"])
 		}
 	})
 

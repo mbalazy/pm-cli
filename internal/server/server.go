@@ -386,6 +386,8 @@ func (h *handler) task(w http.ResponseWriter, r *http.Request) {
 	res, err := service.GetTask(h.store, service.GetTaskInput{
 		Project: r.PathValue("project"),
 		TaskID:  r.PathValue("id"),
+		// The cockpit shows the whole task; the tail view is the agents' budget.
+		Body: service.BodyFull,
 	})
 	writeResult(w, res, err)
 }

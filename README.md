@@ -61,6 +61,8 @@ The first line writes `[mcp_servers.pm]` with `command = "pm"` and `args = ["mcp
 
 The second line is not optional for either client: the MCP server gives the agent the *tools*, the guide gives it the *workflow* - when to record what, the brief format, the Spec/Log write rules, and who closes a task. One block, wrapped in `<!-- pm:agent-guide:start/end -->` markers, the same bytes for every client (`pm docs claude` is the older name and still works); to refresh it after an upgrade, delete the block and append again.
 
+That block is loaded into every request, all four thousand tokens of it, and into every subagent that reads the same file. `pm docs guide --short` prints the same contract cut to the rules an agent needs every turn (about a thousand tokens, same markers), pointing at `pm docs guide` for journals, the timeline, the plan and the executor; install that one when the instructions file's size matters more than having every rule in view.
+
 Finally, one project per repo:
 
 ```sh

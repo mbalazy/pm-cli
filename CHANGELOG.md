@@ -10,6 +10,16 @@ that line's history, with one catch: it does not diff merge commits, and
 Tags exist from v0.65.0 on, and versions promise each other nothing. The only
 promise is that your task files stay readable, because they are markdown.
 
+## 0.74.0 - 2026-12-12
+
+`pm_get_task` no longer returns a whole long Log by default: every field
+and the Spec come back whole, the Log only its newest 4000 characters from
+a line start, and `body_omitted` says how much was left out. `body: "full"`
+is the old read, `body: "spec"` drops the Log; the cockpit still shows the
+whole task. `pm docs guide --short` prints the agent guide cut to the rules
+an agent needs every turn, about a quarter of the full block, for an
+instructions file every request pays for.
+
 ## 0.73.0 - 2026-12-04
 
 A plan item can take several days in a row: `when` accepts `<day>..<day>`

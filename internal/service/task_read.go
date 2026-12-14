@@ -18,6 +18,59 @@ type ListTasksInput struct {
 type GetTaskInput struct {
 	Project string `json:"project" jsonschema:"Project slug or prefix"`
 	TaskID  string `json:"task_id" jsonschema:"Task ID or search query"`
+	Body    string `json:"body,omitempty" jsonschema:"How much of the body to return: tail (default) = the whole Spec plus the newest part of the Log (about 4000 characters, cut at a line start), spec = the Spec only, full = the whole body. body_omitted counts the characters left out; ask for full only when you need an older Log entry."`
+}
+
+// The body views of GetTask (GetTaskInput.Body).
+const (
+	BodyTail = "tail"
+	BodySpec = "spec"
+	BodyFull = "full"
+)
+
+// GetTaskLogTail is how many runes of the Log the tail view keeps.
+const GetTaskLogTail = 4000
+
+// ViewBody returns the part of body the view asks for and how many runes of
+// it were left out. The Spec block is never cut: it is the task's current
+// truth. tail keeps the newest GetTaskLogTail runes of the Log, started at a
+// line boundary, behind a one-line marker naming what was omitted; a body
+// with no Spec block is all Log. An unknown view is a *ValidationError.
+func ViewBody(body, view string) (string, int, error) {
+	switch view {
+	case BodyFull:
+		return body, 0, nil
+	case BodySpec, BodyTail:
+	default:
+		return "", 0, &ValidationError{Err: fmt.Errorf("invalid body %q: want tail, spec or full", view)}
+	}
+	spec, log, _ := storage.SplitSpecLog(body)
+	logRunes := []rune(log)
+	if view == BodySpec {
+		return spec, len(logRunes), nil
+	}
+	if len(logRunes) <= GetTaskLogTail {
+		return body, 0, nil
+	}
+	tail := logRunes[len(logRunes)-GetTaskLogTail:]
+	// Start at the next line so the first entry shown is not half a line;
+	// a tail that is one long line keeps the rune cut.
+	for i, r := range tail {
+		if r == '\n' {
+			tail = tail[i+1:]
+			break
+		}
+	}
+	for len(tail) > 0 && tail[0] == '\n' {
+		tail = tail[1:]
+	}
+	omitted := len(logRunes) - len(tail)
+	marker := fmt.Sprintf("… [%d earlier Log characters omitted - pm_get_task with body=full returns the whole Log]", omitted)
+	out := marker + "\n\n" + string(tail)
+	if spec != "" {
+		out = spec + "\n\n" + out
+	}
+	return out, omitted, nil
 }
 
 // ListTasks lists tasks newest first under the output budget (DefaultListLimit,
@@ -102,8 +155,19 @@ func ListTasks(store storage.TaskStore, in ListTasksInput) (*ListTasksResult, er
 }
 
 // GetTask resolves in.TaskID fuzzily (exact ID, ID prefix, title substring)
-// and returns the full task; unbounded on purpose.
+// and returns the task with the body view in.Body asks for (default tail:
+// the Spec plus the newest part of the Log). Every field but the body is
+// always whole; body=full is the unbounded read.
 func GetTask(store storage.TaskStore, in GetTaskInput) (*TaskDetail, error) {
+	view := in.Body
+	if view == "" {
+		view = BodyTail
+	}
+	// Validate the view before the lookup, so a bad value is reported as
+	// such even when the task id is wrong too.
+	if _, _, err := ViewBody("", view); err != nil {
+		return nil, err
+	}
 	slug, err := store.ResolveProject(in.Project)
 	if err != nil {
 		return nil, err
@@ -113,5 +177,6 @@ func GetTask(store storage.TaskStore, in GetTaskInput) (*TaskDetail, error) {
 		return nil, err
 	}
 	d := ToDetail(task)
+	d.Body, d.BodyOmitted, _ = ViewBody(task.Body, view)
 	return &d, nil
 }
