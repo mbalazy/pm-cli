@@ -37,12 +37,27 @@ type TaskReceipt struct {
 	BriefChars int `json:"brief_chars"`
 	SpecChars  int `json:"spec_chars"`
 	LogChars   int `json:"log_chars"`
+	// Note asks for the upkeep the write made due: a Spec the Log has left
+	// behind, a Log long enough to archive.
+	Note string `json:"note,omitempty"`
 }
+
+// LogArchiveAt is the Log size, in characters, from which a receipt asks for
+// archive_log. A typical Log is under 3k; past this one nobody reads it.
+const LogArchiveAt = 15_000
 
 // ToReceipt reduces a written task to its receipt.
 func ToReceipt(t *storage.Task) TaskReceipt {
 	spec, log, _ := storage.SplitSpecLog(t.Body)
+	var notes []string
+	if behind := t.SpecBehind(); behind != "" {
+		notes = append(notes, behind+" - if one of them changed a decision, rewrite the Spec")
+	}
+	if n := len([]rune(log)); n > LogArchiveAt {
+		notes = append(notes, fmt.Sprintf("the Log is %d characters: at the next checkpoint read body=full, fold what still holds into the Spec and pass spec with archive_log=true", n))
+	}
 	return TaskReceipt{
+		Note:          strings.Join(notes, "; "),
 		ID:            t.Meta.ID,
 		Title:         t.Meta.Title,
 		Status:        string(t.Meta.Status),

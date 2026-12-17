@@ -34,7 +34,7 @@ Every tool's semantics live in `internal/service`; the handlers only decode, cal
 - **Mutations lock the project** and re-read the task fresh inside the lock, so two sessions editing one task cannot lose each other's write.
 - **Fuzzy ids**: `pm_get_task`, `pm_update_task` and `pm_move_task` resolve `task_id` as exact id, then unique id prefix, then title substring; an ambiguous query is an error. `pm_delete_task` takes the exact full id only.
 - **`project` is optional on those three when `task_id` is an exact full id** - the id names its project. A prefix or a title without `project` is an error, never a search across every project.
-- **A write answers a receipt**, not the task: `pm_add_task` and `pm_update_task` return `{id, title, status, project, updated, status_changed?, waiting_for?, branch?, parent?, order?, depends_on?, mode?, model?, epic_mode?, finish_mode?, runtime?, session_count, brief_chars, spec_chars, log_chars}`. The text is one `pm_get_task` away.
+- **A write answers a receipt**, not the task: `pm_add_task` and `pm_update_task` return `{id, title, status, project, updated, status_changed?, waiting_for?, branch?, parent?, order?, depends_on?, mode?, model?, epic_mode?, finish_mode?, runtime?, session_count, brief_chars, spec_chars, log_chars, note?}`. `note` asks for due upkeep: a Spec 3+ Log entries behind, a Log over 15 000 characters. The text is one `pm_get_task` away.
 
 ## Budgets
 
@@ -80,7 +80,7 @@ A task, every field whole, the body as `body` asks. Fuzzy `task_id`.
 | `task_id` | string | yes | |
 | `body` | string | no | `tail` (default): the whole Spec plus the newest ~4000 characters of the Log, started at a line, behind a `… [N earlier Log characters omitted ...]` line; `spec`: the Spec only; `full`: the whole body. Anything else is an error |
 
-Output: a **detail** = the summary fields plus `created, body?, body_omitted?, sessions?, depends_on?, mode?, model?, epic_mode?, finish_mode?, runtime?`. `body_omitted` counts the body characters the view left out (absent = the whole body). The cockpit's `GET /api/tasks/{project}/{id}` always returns the whole body.
+Output: a **detail** = the summary fields plus `created, body?, body_omitted?, spec_changed?, log_since_spec?, spec_note? (the Log is 3+ entries newer than the Spec), log_archive? (path of the archived Log), sessions?, depends_on?, mode?, model?, epic_mode?, finish_mode?, runtime?`. `body_omitted` counts the body characters the view left out (absent = the whole body). The cockpit's `GET /api/tasks/{project}/{id}` always returns the whole body.
 
 ### pm_context
 
@@ -150,7 +150,8 @@ Create a task. The body must hold only verified facts from the conversation (the
 | `tags` | []string | no | replaces when present |
 | `links` | map | no | merges |
 | `body_append` | string | no | appends to the Log |
-| `spec` | string | no | rewrites the Spec |
+| `spec` | string | no | rewrites the Spec, stamps `spec_changed`, zeroes `log_since_spec` |
+| `archive_log` | bool | no | moves all but the newest ~4000 characters of the Log to `.log-archive/<task-id>.md`; refused without `spec` in the same call |
 | `sessions` | []string | no | appends |
 
 `updated` is restamped on every call. Output: the receipt.

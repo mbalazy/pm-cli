@@ -32,6 +32,10 @@ export interface TaskSummary {
 export interface TaskDetail extends TaskSummary {
   created: string
   body?: string
+  spec_changed?: string
+  log_since_spec?: number
+  spec_note?: string
+  log_archive?: string
   sessions?: string[]
   depends_on?: string[]
   mode?: string

@@ -1740,7 +1740,7 @@ func applyWorkerResult(errOut io.Writer, store storage.TaskStore, t *storage.Tas
 	}
 
 	t.Meta.Brief = workerBrief(res, branch, standalone, independent)
-	t.Body = appendLog(t.Body, workerLogEntry(res, branch, standalone, independent))
+	t.AppendLog(workerLogEntry(res, branch, standalone, independent))
 
 	// Autonomy envelope: pm work never moves a task to a landing status on its
 	// own. A blocked worker parks the task on `waiting` (human attention) if that

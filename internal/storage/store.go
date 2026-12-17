@@ -401,7 +401,17 @@ func (s *Store) DeleteTask(t *Task) error {
 	if t.FilePath == "" {
 		return fmt.Errorf("task has no file path")
 	}
-	return os.Remove(t.FilePath)
+	if err := os.Remove(t.FilePath); err != nil {
+		return err
+	}
+	// Its archived Log goes with it: ids are minted as max+1, so deleting the
+	// newest task frees its id, and the next task would inherit the archive.
+	if ValidateTaskID(t.Meta.ID) == nil {
+		if err := os.Remove(LogArchivePath(filepath.Dir(t.FilePath), t.Meta.ID)); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("task deleted, its Log archive was not: %w", err)
+		}
+	}
+	return nil
 }
 
 // AddTask creates a task file for t under the project dir.

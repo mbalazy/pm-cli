@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 )
@@ -24,10 +25,10 @@ type AddTaskInput struct {
 	Runtime    string            `json:"runtime,omitempty" jsonschema:"Opt this task into the executor's runtime phase: after a green verify the worker drives the project's live runtime (simulator, browser) as bound by executor.phases.runtime and records readings as OBSERVED: lines with positive + negative controls. 'on' enables it; 'off' or empty (default) skips the phase. Set it ONLY on subs with a visible AC - the phase costs 10-20 turns plus screenshots and can read false; the rig check (executor.rig) runs once per run only when some sub has it on."`
 	Tags       []string          `json:"tags,omitempty" jsonschema:"Tags"`
 	Links      map[string]string `json:"links,omitempty" jsonschema:"Links as key=url pairs (e.g. azure, pr, slack)"`
-	Body       string            `json:"body,omitempty" jsonschema:"Markdown body content. This is the append-only Log zone (session history)."`
+	Body       string            `json:"body,omitempty" jsonschema:"Markdown body content. This is the append-only Log zone: one dated line per event, usually empty at creation."`
 	Spec       string            `json:"spec,omitempty" jsonschema:"Initial Spec block (current-truth zone): what we're building, current decisions, still-open questions. Wrapped in spec markers at the top of the body; the body field becomes the append-only Log below it."`
 	ID         string            `json:"id,omitempty" jsonschema:"Task ID (auto-generated if omitted; when parent is set, auto-numbers as <parent>-<n>)"`
-	Brief      string            `json:"brief,omitempty" jsonschema:"Short session context summary (overwrites previous)"`
+	Brief      string            `json:"brief,omitempty" jsonschema:"The state now and the first step, up to ~1000 characters (overwrites previous); decisions belong in spec"`
 	AC         string            `json:"ac,omitempty" jsonschema:"Acceptance criteria (overwrites previous)"`
 	WaitingFor string            `json:"waiting_for,omitempty" jsonschema:"Who or what this task is blocked on - free text (e.g. 'review by the lead, PR #940', 'client answer'). Set it whenever you put a task on the waiting status, so the blocker is readable without opening the body."`
 	Sessions   []string          `json:"sessions,omitempty" jsonschema:"Claude session IDs to attach"`
@@ -51,9 +52,10 @@ type UpdateTaskInput struct {
 	Runtime    *string           `json:"runtime,omitempty" jsonschema:"Set whether this task runs the executor's runtime phase (worker drives the live runtime after verify, records OBSERVED: readings). 'on' enables it - only for subs with a visible AC; 'off' disables it; an empty string clears the field, which also means off. Omit to keep current."`
 	Tags       []string          `json:"tags,omitempty" jsonschema:"Replace tags (omit to keep current)"`
 	Links      map[string]string `json:"links,omitempty" jsonschema:"Links to merge (existing links are preserved)"`
-	BodyAppend string            `json:"body_append,omitempty" jsonschema:"Append to the Log zone of the body (append-only session history; never replaces existing content)"`
-	Spec       string            `json:"spec,omitempty" jsonschema:"Replace the current-truth Spec block (between <!-- spec:start --> / <!-- spec:end --> markers): what we're building, current decisions, still-open questions. Editable in place; created at the top of the body if absent. When a decision changes, rewrite the Spec to read as current truth AND append a one-line pointer to the Log via body_append (e.g. 'Q3 resolved -> see Spec'). Nothing is lost; the Spec never rots."`
-	Brief      *string           `json:"brief,omitempty" jsonschema:"Set the short session context summary (overwrites previous). Omit to keep current; pass an empty string to clear."`
+	BodyAppend string            `json:"body_append,omitempty" jsonschema:"Append one dated line to the Log: what happened, with a pointer (~300 characters). Evidence - output, measurements, reports - goes to a file the line names; a decision goes into spec in the same call. Nothing changed = no append."`
+	Spec       string            `json:"spec,omitempty" jsonschema:"Replace the current-truth Spec block (between <!-- spec:start --> / <!-- spec:end --> markers): what we're building, current decisions, still-open questions. Editable in place; created at the top of the body if absent. Holds every decision with its rejected alternative, the user's vetoes and the dead ends. When one changes, rewrite the Spec to read as current truth AND append a one-line pointer to the Log via body_append (e.g. 'Q3 resolved -> see Spec')."`
+	ArchiveLog bool              `json:"archive_log,omitempty" jsonschema:"Shorten a long Log: move everything but its newest ~4000 characters to the task's archive file, with the Spec this call replaces (nothing is deleted). Requires spec in the same call: read body=full first and fold every decision, veto and open question that still holds into it."`
+	Brief      *string           `json:"brief,omitempty" jsonschema:"The state now and the next step, up to ~1000 characters (overwrites previous); decisions belong in spec. Omit to keep current; pass an empty string to clear."`
 	AC         *string           `json:"ac,omitempty" jsonschema:"Set the acceptance criteria (overwrites previous). Omit to keep current; pass an empty string to clear."`
 	WaitingFor *string           `json:"waiting_for,omitempty" jsonschema:"Set who or what this task is blocked on - free text (e.g. 'review by the lead, PR #940', 'client answer'). Set it whenever you move a task to the waiting status, and clear it when the block lifts. Omit to keep current; pass an empty string to clear."`
 	Sessions   []string          `json:"sessions,omitempty" jsonschema:"Claude session IDs to append (never removes existing)"`
@@ -177,7 +179,8 @@ func AddTask(store storage.TaskStore, in AddTaskInput) (*storage.Task, error) {
 	}
 	t.Body = in.Body
 	if in.Spec != "" {
-		t.Body = storage.ApplySpec(t.Body, in.Spec)
+		t.SetSpec(in.Spec)
+		t.Meta.SpecChanged = t.Meta.Updated // one clock read for a new task
 	}
 	t.Meta.Brief = in.Brief
 	t.Meta.AC = in.AC
@@ -196,6 +199,11 @@ func AddTask(store storage.TaskStore, in AddTaskInput) (*storage.Task, error) {
 // sessions append; the pointer fields are tri-state and title is never
 // cleared. A status change is stamped via SetStatus.
 func UpdateTask(store storage.TaskStore, in UpdateTaskInput) (*storage.Task, error) {
+	// Old Log entries hold decisions and vetoes written nowhere else, so they
+	// leave the task only together with a Spec that was just rewritten.
+	if in.ArchiveLog && strings.TrimSpace(in.Spec) == "" {
+		return nil, validation(fmt.Errorf("archive_log needs spec in the same call: read the task with body=full, fold every decision, veto and open question that still holds into the Spec, then pass both"))
+	}
 	slug, err := resolveTaskProject(store, in.Project, in.TaskID)
 	if err != nil {
 		return nil, err
@@ -283,19 +291,17 @@ func UpdateTask(store storage.TaskStore, in UpdateTaskInput) (*storage.Task, err
 		}
 	}
 
-	// Spec: replace the current-truth Spec block in place (the Log zone,
-	// everything outside the markers, is left untouched).
-	if in.Spec != "" {
-		task.Body = storage.ApplySpec(task.Body, in.Spec)
+	// Body: append to the Log, never replace. Before the Spec on purpose
+	// (see Task.AppendLog).
+	if in.BodyAppend != "" {
+		task.AppendLog(in.BodyAppend)
 	}
 
-	// Body: append to the Log, never replace
-	if in.BodyAppend != "" {
-		if task.Body != "" {
-			task.Body = task.Body + "\n\n" + in.BodyAppend
-		} else {
-			task.Body = in.BodyAppend
-		}
+	// Spec: replace the current-truth Spec block in place (the Log zone,
+	// everything outside the markers, is left untouched).
+	oldSpec := storage.ExtractSpec(task.Body)
+	if in.Spec != "" {
+		task.SetSpec(in.Spec)
 	}
 
 	// Brief: overwrite (current state, not history). Tri-state: omit keeps
@@ -319,6 +325,13 @@ func UpdateTask(store storage.TaskStore, in UpdateTaskInput) (*storage.Task, err
 	// Sessions: append, never remove
 	if len(in.Sessions) > 0 {
 		task.Meta.Sessions = append(task.Meta.Sessions, in.Sessions...)
+	}
+
+	// Last, right before the write: it touches a second file.
+	if in.ArchiveLog {
+		if _, err := storage.ArchiveLog(task, store.ProjectDir(slug), oldSpec); err != nil {
+			return nil, err
+		}
 	}
 
 	task.Meta.Updated = storage.Now()

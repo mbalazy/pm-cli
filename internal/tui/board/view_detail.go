@@ -69,7 +69,7 @@ func (m Model) renderTaskDetail(t *storage.Task) string {
 		fmt.Fprintf(&rest, "\n**Brief:**\n%s\n", t.Meta.Brief)
 	}
 	if t.Body != "" {
-		fmt.Fprintf(&rest, "\n---\n\n%s\n", bodyToDisplayMarkdown(t.Body))
+		fmt.Fprintf(&rest, "\n---\n\n%s\n", bodyToDisplayMarkdown(t.Body, t.SpecBehind()))
 	}
 
 	var out strings.Builder
@@ -112,8 +112,9 @@ func (m Model) renderTaskDetail(t *storage.Task) string {
 
 // bodyToDisplayMarkdown turns the raw body into display markdown with visible
 // zone headers: the Spec block (current truth) and the Log (append-only
-// history). Bodies without spec markers pass through unchanged.
-func bodyToDisplayMarkdown(body string) string {
+// history), with the warning that the Log moved on after the Spec (behind,
+// "" = none) between them. Bodies without spec markers pass through unchanged.
+func bodyToDisplayMarkdown(body, behind string) string {
 	spec := storage.ExtractSpec(body)
 	if spec == "" {
 		return body
@@ -126,6 +127,9 @@ func bodyToDisplayMarkdown(body string) string {
 
 	var b strings.Builder
 	b.WriteString("## Spec (current truth)\n\n")
+	if behind != "" {
+		b.WriteString("**! " + behind + " - the newest entry wins**\n\n")
+	}
 	b.WriteString(spec)
 	if log != "" {
 		b.WriteString("\n\n## Log (history, append-only)\n\n")

@@ -2,11 +2,17 @@ package service
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 )
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
 
 // ListTasksInput is the argument set of pm_list_tasks.
 type ListTasksInput struct {
@@ -183,5 +189,11 @@ func GetTask(store storage.TaskStore, in GetTaskInput) (*TaskDetail, error) {
 	}
 	d := ToDetail(task)
 	d.Body, d.BodyOmitted, _ = ViewBody(task.Body, view)
+	if behind := task.SpecBehind(); behind != "" {
+		d.SpecNote = behind + ": where one disagrees with the Spec or the brief, the newest entry wins - rewrite the Spec to match before building on it"
+	}
+	if p := storage.LogArchivePath(store.ProjectDir(slug), task.Meta.ID); fileExists(p) {
+		d.LogArchive = p
+	}
 	return &d, nil
 }

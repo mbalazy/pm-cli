@@ -68,13 +68,19 @@ type TaskMeta struct {
 	// by NewTask (a fresh task's status age starts at its creation). Files are
 	// NEVER migrated, so tasks written before this field exist carry an EMPTY
 	// value: readers must render that as unknown, never guess it from Updated.
-	StatusChanged string            `yaml:"status_changed,omitempty"`
-	Links         map[string]string `yaml:"links,omitempty"`
-	Branch        string            `yaml:"branch,omitempty"`
-	Parent        string            `yaml:"parent,omitempty"`
-	Tags          []string          `yaml:"tags,omitempty"`
-	Brief         string            `yaml:"brief,omitempty"`
-	AC            string            `yaml:"ac,omitempty"`
+	StatusChanged string `yaml:"status_changed,omitempty"`
+	// SpecChanged stamps the last SetSpec, LogSinceSpec counts the Log
+	// entries appended after it (body.go) - together "can the Spec still be
+	// trusted". Never migrated: an empty stamp with a count means the Spec
+	// is older than the field, so the count is a lower bound.
+	SpecChanged  string            `yaml:"spec_changed,omitempty"`
+	LogSinceSpec int               `yaml:"log_since_spec,omitempty"`
+	Links        map[string]string `yaml:"links,omitempty"`
+	Branch       string            `yaml:"branch,omitempty"`
+	Parent       string            `yaml:"parent,omitempty"`
+	Tags         []string          `yaml:"tags,omitempty"`
+	Brief        string            `yaml:"brief,omitempty"`
+	AC           string            `yaml:"ac,omitempty"`
 	// WaitingFor is free text naming who or what the task is blocked on
 	// ("review by the lead, PR #940", "client answer"). Deliberately
 	// unvalidated and never required - not even on the waiting status, where a

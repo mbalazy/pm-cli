@@ -10,6 +10,17 @@ that line's history, with one catch: it does not diff merge commits, and
 Tags exist from v0.65.0 on, and versions promise each other nothing. The only
 promise is that your task files stay readable, because they are markdown.
 
+## 0.76.0 - 2026-12-17
+
+A task says when its Spec can no longer be trusted: pm stamps each rewrite
+and counts the Log entries after it, and from three up a read, a write
+receipt, `pm show` and the board warn that the newest entry wins.
+`archive_log` on `pm_update_task` shortens a long Log by moving all but its
+newest part, and the Spec that call replaced, to `.log-archive/<task-id>.md`; it requires a rewritten `spec` in
+the same call, because old entries hold decisions written nowhere else. The
+agent guide has one rule for what goes into the brief, the Spec, the Log and
+a linked file, with sizes.
+
 ## 0.75.0 - 2026-12-17
 
 What pm puts into a session, cut where the measurements pointed.

@@ -71,14 +71,23 @@ type TaskDetail struct {
 	Created string `json:"created"`
 	Body    string `json:"body,omitempty"`
 	// BodyOmitted counts the body runes a GetTask view left out (0 = whole).
-	BodyOmitted int      `json:"body_omitted,omitempty"`
-	Sessions    []string `json:"sessions,omitempty"`
-	DependsOn   []string `json:"depends_on,omitempty"`
-	Mode        string   `json:"mode,omitempty"`
-	Model       string   `json:"model,omitempty"`
-	EpicMode    string   `json:"epic_mode,omitempty"`
-	FinishMode  string   `json:"finish_mode,omitempty"`
-	Runtime     string   `json:"runtime,omitempty"`
+	BodyOmitted int `json:"body_omitted,omitempty"`
+	// SpecChanged / LogSinceSpec: when the Spec was last rewritten and how
+	// many Log entries came after it (storage.Task.SetSpec / AppendLog).
+	SpecChanged  string `json:"spec_changed,omitempty"`
+	LogSinceSpec int    `json:"log_since_spec,omitempty"`
+	// SpecNote warns that the Log moved on after the Spec; GetTask sets it.
+	SpecNote string `json:"spec_note,omitempty"`
+	// LogArchive is the file holding the Log's archived older part, when
+	// there is one; GetTask sets it.
+	LogArchive string   `json:"log_archive,omitempty"`
+	Sessions   []string `json:"sessions,omitempty"`
+	DependsOn  []string `json:"depends_on,omitempty"`
+	Mode       string   `json:"mode,omitempty"`
+	Model      string   `json:"model,omitempty"`
+	EpicMode   string   `json:"epic_mode,omitempty"`
+	FinishMode string   `json:"finish_mode,omitempty"`
+	Runtime    string   `json:"runtime,omitempty"`
 }
 
 // ToSummary converts a task to its listing shape.
@@ -105,16 +114,18 @@ func ToSummary(t *storage.Task) TaskSummary {
 // ToDetail converts a task to its full shape.
 func ToDetail(t *storage.Task) TaskDetail {
 	return TaskDetail{
-		TaskSummary: ToSummary(t),
-		Created:     t.Meta.Created,
-		Body:        t.Body,
-		Sessions:    t.Meta.Sessions,
-		DependsOn:   t.Meta.DependsOn,
-		Mode:        t.Meta.Mode,
-		Model:       t.Meta.Model,
-		EpicMode:    t.Meta.EpicMode,
-		FinishMode:  t.Meta.FinishMode,
-		Runtime:     t.Meta.Runtime,
+		TaskSummary:  ToSummary(t),
+		Created:      t.Meta.Created,
+		Body:         t.Body,
+		SpecChanged:  t.Meta.SpecChanged,
+		LogSinceSpec: t.Meta.LogSinceSpec,
+		Sessions:     t.Meta.Sessions,
+		DependsOn:    t.Meta.DependsOn,
+		Mode:         t.Meta.Mode,
+		Model:        t.Meta.Model,
+		EpicMode:     t.Meta.EpicMode,
+		FinishMode:   t.Meta.FinishMode,
+		Runtime:      t.Meta.Runtime,
 	}
 }
 

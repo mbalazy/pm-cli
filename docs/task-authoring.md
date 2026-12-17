@@ -3,7 +3,7 @@
 READ THIS before `pm_add_task` and before restructuring tasks mid-session. The
 next session will ONLY have what's in the task.
 
-## Creating tasks (pm_add_task) - capture ALL relevant context
+## Creating tasks (pm_add_task) - capture what the next session needs, once
 
 - **spec**: the current-truth document (goes into the Spec zone, editable in place by future sessions). This is where the structured context lives:
   - `## Description` - what we're doing, why, who requested it, business goal
@@ -11,10 +11,10 @@ next session will ONLY have what's in the task.
   - `## Acceptance Criteria` - what must be true for the task to be considered done. Only include criteria explicitly stated or clearly implied by the user ("must work on mobile", "page loads under 2s"). Never invent criteria the user didn't mention.
   - `## Open Questions` - unresolved items (future sessions remove these from the Spec as they get answered).
   - `## Next Steps` - concrete checkboxes of what to do
-  - Relevant code snippets, error messages, stack traces - verbatim, not paraphrased
+  - The error message or the few lines of code the task turns on - verbatim, not paraphrased. A whole log, trace or report goes to a file the Spec links
   - File paths + line numbers, API endpoints, DB tables - anything specific discussed
-- **body**: the append-only Log zone - session notes / a dated "Session 1: gathered context" entry. Leave empty at creation if there's nothing historical yet; the Spec carries the substance.
-- **brief**: set immediately at creation. One-paragraph cold-start context so the next session can begin without reading the full body.
+- **body**: the append-only Log zone, one dated line per event. Leave it empty at creation; the Spec carries the substance.
+- **brief**: set immediately at creation: the goal in a line, where it stands, the first step - up to ~1000 characters, nothing the Spec already says.
 - **links**: every URL from the conversation - tickets, designs, PRs, threads, docs pages
 - **tags**: relevant labels for filtering
 - **branch**: if discussed or obvious from context
