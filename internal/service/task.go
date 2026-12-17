@@ -1,6 +1,8 @@
 package service
 
 import (
+	"fmt"
+
 	"github.com/mbalazy/pm-cli/internal/storage"
 )
 
@@ -34,7 +36,7 @@ type AddTaskInput struct {
 // UpdateTaskInput is the argument set of pm_update_task. Pointer fields are
 // tri-state: nil = keep current, pointer to "" = clear.
 type UpdateTaskInput struct {
-	Project    string            `json:"project" jsonschema:"Project slug or prefix"`
+	Project    string            `json:"project,omitempty" jsonschema:"Project slug or prefix. Optional when task_id is the exact full id."`
 	TaskID     string            `json:"task_id" jsonschema:"Task ID or search query"`
 	Status     string            `json:"status,omitempty" jsonschema:"New status"`
 	Title      string            `json:"title,omitempty" jsonschema:"New title. Required-non-empty: an empty/omitted value leaves the current title untouched (clearing a title is not a supported operation)."`
@@ -59,9 +61,11 @@ type UpdateTaskInput struct {
 
 // MoveTaskInput is the argument set of pm_move_task.
 type MoveTaskInput struct {
-	Project   string `json:"project" jsonschema:"Project slug or prefix"`
+	Project   string `json:"project,omitempty" jsonschema:"Project slug or prefix. Optional when task_id is the exact full id."`
 	TaskID    string `json:"task_id" jsonschema:"Task ID or search query"`
-	NewStatus string `json:"new_status" jsonschema:"Target status"`
+	NewStatus string `json:"new_status,omitempty" jsonschema:"Target status (required, here or as status)"`
+	// Status is the same parameter under the name every other tool uses.
+	Status string `json:"status,omitempty" jsonschema:"Same as new_status"`
 }
 
 // DeleteTaskInput is the argument set of pm_delete_task.
@@ -192,7 +196,7 @@ func AddTask(store storage.TaskStore, in AddTaskInput) (*storage.Task, error) {
 // sessions append; the pointer fields are tri-state and title is never
 // cleared. A status change is stamped via SetStatus.
 func UpdateTask(store storage.TaskStore, in UpdateTaskInput) (*storage.Task, error) {
-	slug, err := store.ResolveProject(in.Project)
+	slug, err := resolveTaskProject(store, in.Project, in.TaskID)
 	if err != nil {
 		return nil, err
 	}
@@ -330,7 +334,17 @@ func UpdateTask(store storage.TaskStore, in UpdateTaskInput) (*storage.Task, err
 // with the same rule MoveTask applies (archived always legal), only so the
 // failure is typed as a *ValidationError.
 func MoveTask(store storage.TaskStore, in MoveTaskInput) (*MoveTaskResult, error) {
-	slug, err := store.ResolveProject(in.Project)
+	target := in.NewStatus
+	switch {
+	case target == "":
+		target = in.Status
+	case in.Status != "" && storage.ParseStatus(in.Status) != storage.ParseStatus(target):
+		return nil, validation(fmt.Errorf("new_status %q and status %q disagree - pass one", target, in.Status))
+	}
+	if target == "" {
+		return nil, validation(fmt.Errorf("new_status is required"))
+	}
+	slug, err := resolveTaskProject(store, in.Project, in.TaskID)
 	if err != nil {
 		return nil, err
 	}
@@ -340,7 +354,7 @@ func MoveTask(store storage.TaskStore, in MoveTaskInput) (*MoveTaskResult, error
 	}
 
 	oldStatus := string(task.Meta.Status)
-	newStatus := storage.ParseStatus(in.NewStatus)
+	newStatus := storage.ParseStatus(target)
 	if err := validateStatusForProject(store, slug, newStatus); err != nil {
 		return nil, err
 	}

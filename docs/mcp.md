@@ -33,6 +33,8 @@ Every tool's semantics live in `internal/service`; the handlers only decode, cal
 - **Every result is JSON as text**: one `TextContent` holding the marshalled struct. A failure is an MCP tool error whose text is the Go error.
 - **Mutations lock the project** and re-read the task fresh inside the lock, so two sessions editing one task cannot lose each other's write.
 - **Fuzzy ids**: `pm_get_task`, `pm_update_task` and `pm_move_task` resolve `task_id` as exact id, then unique id prefix, then title substring; an ambiguous query is an error. `pm_delete_task` takes the exact full id only.
+- **`project` is optional on those three when `task_id` is an exact full id** - the id names its project. A prefix or a title without `project` is an error, never a search across every project.
+- **A write answers a receipt**, not the task: `pm_add_task` and `pm_update_task` return `{id, title, status, project, updated, status_changed?, waiting_for?, branch?, parent?, order?, depends_on?, mode?, model?, epic_mode?, finish_mode?, runtime?, session_count, brief_chars, spec_chars, log_chars}`. The text is one `pm_get_task` away.
 
 ## Budgets
 
@@ -42,7 +44,8 @@ A rollup that runs at every session start is paid for every time, so the readers
 |---|---|---|
 | `DefaultListLimit` | 50 | `pm_list_tasks` default page |
 | `MaxListLimit` | 200 | `pm_list_tasks` hard cap on `limit` |
-| `ContextBodyLimit` | 1500 runes | each doing task's `body` in `pm_context`; the brief is never cut |
+| `AgentContextBudget` | 25 000 bytes | the whole `pm_context` answer, enforced on every call |
+| `ContextBodyLimit` | 1500 runes | a doing task's `body` in `pm_context`, shown only when the task has no brief |
 | `DefaultJournalLimit` / `MaxJournalLimit` | 20 / 200 | `pm_journal_list` |
 | `DefaultTimelineLimit` / `MaxTimelineLimit` | 20 / 200 | `pm_timeline_list` filtered reads |
 | `ContextTimelineLimit` | 20 | entries after the state in `pm_context`; the state itself is whole |
@@ -62,6 +65,7 @@ List tasks, newest first, optionally filtered. Excludes archived unless `status`
 |---|---|---|---|
 | `project` | string | no | slug or prefix; omit for every project |
 | `status` | string | no | validated against the project's set, or the union when unscoped |
+| `parent` | string | no | only this tracker's subtasks; its exact full id |
 | `limit` | int | no | default 50, cap 200; the result says total vs shown |
 
 Output `{tasks[], total, shown, note?}`. A task row is a **summary**: `id, title, status, project, updated, branch?, parent?, order?, tags?, links?, brief?, ac?, waiting_for?, status_changed?, session_count`. The brief is one line; `ac` is full. `status_changed` absent means unknown - never read `updated` in its place.
@@ -72,7 +76,7 @@ A task, every field whole, the body as `body` asks. Fuzzy `task_id`.
 
 | param | type | required | notes |
 |---|---|---|---|
-| `project` | string | yes | |
+| `project` | string | no | required unless `task_id` is an exact full id |
 | `task_id` | string | yes | |
 | `body` | string | no | `tail` (default): the whole Spec plus the newest ~4000 characters of the Log, started at a line, behind a `… [N earlier Log characters omitted ...]` line; `spec`: the Spec only; `full`: the whole body. Anything else is an error |
 
@@ -89,15 +93,15 @@ The session-start rollup. Explicit `project` wins; else `cwd` is matched against
 
 **The output has two shapes**, and a client must branch on which it got.
 
-Project-scoped: `project {slug, name, repo?, stack?, notes?, links?, statuses}`, `task_counts`, `doing_tasks[]` (details, body cut at 1500 runes, brief FULL; children and trackers suppressed), `trackers[]?` (the parent + subtask rollup), `focus_tasks[]?` (today's plan only), `attention?` + `attention_note?`, `journals[]?` (counts only: `name, subject?, total, open`) + `journals_note?`, `timeline?` (the state whole, up to 20 entries after it, `since_omitted`, `verification`, `stale`, `note`), `executor_profile?` (a pointer string telling you to run `pm executor show`, not the profile). `plan?` = `{week, window?, today[] ({project, id, title, task?, refs?}, capped at 15), counts, note}` - today's open plan items and the week's counts, absent when the project has nothing planned.
+Project-scoped: `project {slug, name, repo?, stack?, notes?, links?, statuses}`, `task_counts`, `doing_tasks[]` (details, brief FULL, body only without a brief and cut at 1500 runes; children and trackers suppressed), `trackers[]?` (the OPEN parent + subtask rollups) + `trackers_note?`, `note?` (what was cut to fit), `focus_tasks[]?` (today's plan only), `attention?` + `attention_note?`, `journals[]?` (counts only: `name, subject?, total, open`) + `journals_note?`, `timeline?` (the state whole, up to 20 entries after it, `since_omitted`, `verification`, `stale`, `note`), `executor_profile?` (a pointer string telling you to run `pm executor show`, not the profile). `plan?` = `{week, window?, today[] ({project, id, title, task?, refs?}, capped at 15), counts, note}` - today's open plan items and the week's counts, absent when the project has nothing planned.
 
 Cross-project: `projects[]` of `{slug, name, repo?, task_counts, doing_tasks[]? (summaries, briefs one-lined), trackers[]? (OPEN trackers as headers only - no `children`, `children_omitted: true` - a finished tracker is left out), timeline_state?}`, `focus_tasks[]?`, `attention?`, `note?`, `trackers_note?` (says where the child rollup went, present when any project has an open tracker). `plan?` is the same block across every project.
 
 The `attention` digest is `{wip, needs_me[], waiting[] (at most 10, no_reason rows first), waiting_total, stuck_projects[], counts{}, note?}` - the same queue the cockpit's home screen and `pm today` show, narrowed to the project when scoped. A row is `{section, severity, project, group, task_id?, title, status?, reason, waiting_for?, age_seconds (null = unknown), since?, flags[]?, actions[]}`.
 
-A tracker in the rollup is `{id, title, status, brief_line?, total, progress{}, children[]?, children_omitted?}`. `children` lists the OPEN children only - a child the human closed (`done` / `archived`) is counted in `progress` and `total` and dropped from the list, a landed one (`merged` / `pushed`) stays; a finished tracker drops its children entirely. The full child list is a `pm_list_tasks` away.
+A tracker in the rollup is `{id, title, status, brief_line?, total, progress{}, children[]?, children_omitted?}`. `children` lists the children in progress (`doing` / `waiting`), or the next open one when there is none; every child is counted in `progress` and `total`, and finished trackers are only counted in `trackers_note`. The full child list is `pm_list_tasks` with `parent`.
 
-The whole call is under a cold-start budget: `internal/service/context_budget_test.go` fails when the project-scoped or the cross-project result on a store-shaped fixture grows past 60 000 chars (the method and the measurement behind the number are in the test).
+The answer is fitted into `AgentContextBudget` on every call (`internal/service/context_agent.go`). While it is over, the cuts go from what a session misses least: doing tasks untouched for 14+ days to one line (cross-project: out of the list, counted in `doing_omitted`), child brief lines, older timeline entries, idle children, long project notes; the newest doing task's brief goes last. `note` names every cut. The cockpit's `GET /api/context` and the `pm context` command serve the uncut rollup, whose own ratchet is `internal/service/context_budget_test.go`.
 
 ### pm_list_projects
 
@@ -129,13 +133,13 @@ Create a task. The body must hold only verified facts from the conversation (the
 | `brief`, `ac`, `waiting_for` | string | no | |
 | `sessions` | []string | no | |
 
-`status`, `mode`, `epic_mode`, `finish_mode` and `runtime` are checked **before** the file is claimed, so a bad value never leaves a zero-byte phantom file. Output: the task detail.
+`status`, `mode`, `epic_mode`, `finish_mode` and `runtime` are checked **before** the file is claimed, so a bad value never leaves a zero-byte phantom file. Output: the receipt, with the new `id`.
 
 ### pm_update_task
 
 | param | type | required | rule |
 |---|---|---|---|
-| `project` | string | yes | |
+| `project` | string | no | required unless `task_id` is an exact full id |
 | `task_id` | string | yes | fuzzy |
 | `status` | string | no | validated; stamps `status_changed` on a real change |
 | `title` | string | no | empty = untouched |
@@ -149,15 +153,15 @@ Create a task. The body must hold only verified facts from the conversation (the
 | `spec` | string | no | rewrites the Spec |
 | `sessions` | []string | no | appends |
 
-`updated` is restamped on every call. Output: the task detail.
+`updated` is restamped on every call. Output: the receipt.
 
 ### pm_move_task
 
 | param | type | required |
 |---|---|---|
-| `project` | string | yes |
+| `project` | string | no (required unless `task_id` is an exact full id) |
 | `task_id` | string | yes |
-| `new_status` | string | yes |
+| `new_status` | string | yes, under this name or as `status` |
 
 Output `{id, new_status, old_status}`. `waiting_for` is not on this tool: to park a task with its blocker in one call use `pm_update_task` with `status` and `waiting_for` together.
 

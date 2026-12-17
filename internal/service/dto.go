@@ -65,7 +65,7 @@ type ListTasksResult struct {
 	Note  string        `json:"note,omitempty"`
 }
 
-// TaskDetail is the full shape of a task (GetTask, mutation results).
+// TaskDetail is the full shape of a task (GetTask, the cockpit's update).
 type TaskDetail struct {
 	TaskSummary
 	Created string `json:"created"`
@@ -182,6 +182,8 @@ type ProjectContextResult struct {
 	FocusTasks      []TaskSummary          `json:"focus_tasks,omitempty"`
 	Journals        []storage.JournalCount `json:"journals,omitempty"`
 	JournalsNote    string                 `json:"journals_note,omitempty"`
+	// Note names what AgentContext cut to fit its budget.
+	Note string `json:"note,omitempty"`
 	// Plan is today's open plan items plus the week's counts; absent when
 	// the project has nothing planned.
 	Plan       *PlanContext   `json:"plan,omitempty"`
@@ -189,8 +191,9 @@ type ProjectContextResult struct {
 	TaskCounts map[string]int `json:"task_counts"`
 	// Timeline is the project timeline's default read under a budget; absent
 	// when the project has no timeline entries.
-	Timeline *TimelineContext  `json:"timeline,omitempty"`
-	Trackers []storage.Tracker `json:"trackers,omitempty"`
+	Timeline     *TimelineContext  `json:"timeline,omitempty"`
+	Trackers     []storage.Tracker `json:"trackers,omitempty"`
+	TrackersNote string            `json:"trackers_note,omitempty"`
 }
 
 // ProjectSummary is one project's row in the cross-project Context.
@@ -200,6 +203,8 @@ type ProjectSummary struct {
 	Repo       string         `json:"repo,omitempty"`
 	TaskCounts map[string]int `json:"task_counts"`
 	DoingTasks []TaskSummary  `json:"doing_tasks,omitempty"`
+	// DoingOmitted counts the doing tasks AgentContext left out of the list.
+	DoingOmitted int `json:"doing_omitted,omitempty"`
 	// Trackers are the OPEN trackers as headers only (no child list) - see
 	// trackerHeaders in context.go.
 	Trackers []storage.Tracker `json:"trackers,omitempty"`

@@ -10,6 +10,19 @@ that line's history, with one catch: it does not diff merge commits, and
 Tags exist from v0.65.0 on, and versions promise each other nothing. The only
 promise is that your task files stay readable, because they are markdown.
 
+## 0.75.0 - 2026-12-17
+
+What pm puts into a session, cut where the measurements pointed.
+`pm_update_task` and `pm_add_task` answer a short receipt (id, state fields,
+text sizes) instead of the whole task: over seven weeks those echoes were two
+thirds of everything the tools returned. `pm_context` now fits 25 000 bytes
+whatever the store holds: the work in progress stays whole, finished trackers
+and children nobody is on become counts, idle tasks shrink first, and `note`
+names every cut (the cockpit and `pm context` still get the full rollup).
+`project` is optional wherever a tool reads, updates or moves a task by its
+exact full id, `pm_move_task` takes `status` as well as `new_status`, and
+`pm_list_tasks` can list one tracker's subtasks with `parent`.
+
 ## 0.74.0 - 2026-12-12
 
 `pm_get_task` no longer returns a whole long Log by default: every field
