@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/mbalazy/pm-cli/internal/storage"
 )
@@ -11,12 +12,13 @@ import (
 type ListTasksInput struct {
 	Project string `json:"project,omitempty" jsonschema:"Project slug or prefix (omit for all projects)"`
 	Status  string `json:"status,omitempty" jsonschema:"Filter by status (e.g. todo, doing, done, archived)"`
+	Parent  string `json:"parent,omitempty" jsonschema:"Only the subtasks of this tracker (its exact full id)"`
 	Limit   int    `json:"limit,omitempty" jsonschema:"Max tasks to return, newest first (default 50, hard cap 200). The result reports total vs shown; raise limit (up to 200) or narrow with project/status to see more of a truncated result."`
 }
 
 // GetTaskInput is the argument set of pm_get_task.
 type GetTaskInput struct {
-	Project string `json:"project" jsonschema:"Project slug or prefix"`
+	Project string `json:"project,omitempty" jsonschema:"Project slug or prefix. Optional when task_id is the exact full id."`
 	TaskID  string `json:"task_id" jsonschema:"Task ID or search query"`
 	Body    string `json:"body,omitempty" jsonschema:"How much of the body to return: tail (default) = the whole Spec plus the newest part of the Log (about 4000 characters, cut at a line start), spec = the Spec only, full = the whole body. body_omitted counts the characters left out; ask for full only when you need an older Log entry."`
 }
@@ -113,6 +115,9 @@ func ListTasks(store storage.TaskStore, in ListTasksInput) (*ListTasksResult, er
 
 	filtered := []TaskSummary{}
 	for _, t := range tasks {
+		if in.Parent != "" && !strings.EqualFold(t.Meta.Parent, in.Parent) {
+			continue
+		}
 		if in.Status != "" {
 			if t.Meta.Status != status {
 				continue
@@ -168,7 +173,7 @@ func GetTask(store storage.TaskStore, in GetTaskInput) (*TaskDetail, error) {
 	if _, _, err := ViewBody("", view); err != nil {
 		return nil, err
 	}
-	slug, err := store.ResolveProject(in.Project)
+	slug, err := resolveTaskProject(store, in.Project, in.TaskID)
 	if err != nil {
 		return nil, err
 	}

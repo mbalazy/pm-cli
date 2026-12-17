@@ -75,12 +75,15 @@ func TestE2EAddGetUpdateMoveDelete(t *testing.T) {
 		t.Fatalf("add_task error: %s", text)
 	}
 	var added struct {
-		ID   string `json:"id"`
-		Body string `json:"body"`
+		ID        string `json:"id"`
+		SpecChars int    `json:"spec_chars"`
 	}
 	mustUnmarshal(t, text, &added)
-	if added.ID == "" || !strings.Contains(added.Body, "spec:start") {
+	if added.ID == "" || added.SpecChars == 0 {
 		t.Fatalf("add result: %+v", added)
+	}
+	if strings.Contains(text, "Build X") || strings.Contains(text, "cold start ctx") {
+		t.Errorf("add answers a receipt, never the text it was sent: %s", text)
 	}
 
 	// get
@@ -98,6 +101,9 @@ func TestE2EAddGetUpdateMoveDelete(t *testing.T) {
 	})
 	if isErr {
 		t.Fatalf("update_task error: %s", text)
+	}
+	if strings.Contains(text, "Session 1: note") || strings.Contains(text, "Build X") || strings.Contains(text, "new brief") {
+		t.Errorf("update answers a receipt, never the task's text: %s", text)
 	}
 	final, err := store.FindTask("test", added.ID)
 	if err != nil {
@@ -614,9 +620,12 @@ func TestE2EListTasksHardCapTruncates(t *testing.T) {
 }
 
 // TestE2EContextBodyCapped: pm_context returns doing tasks with the body
-// capped at contextBodyLimit + a pointer to pm_get_task; the brief stays full.
+// capped at contextBodyLimit + a pointer to pm_get_task, and only when the
+// task has no brief; a brief is the cold start by itself and stays full.
 func TestE2EContextBodyCapped(t *testing.T) {
 	store, task := setupMCPTestStore(t)
+	brief := task.Meta.Brief
+	task.Meta.Brief = ""
 	task.Body = strings.Repeat("x", 10000)
 	storage.WriteTask(task)
 	sess := startMCP(t, store)
@@ -642,10 +651,6 @@ func TestE2EContextBodyCapped(t *testing.T) {
 	if !strings.Contains(body, "pm_get_task") {
 		t.Fatalf("capped body must point to pm_get_task, got tail %q", body[len(body)-80:])
 	}
-	if out.DoingTasks[0].Brief != "initial brief" {
-		t.Fatalf("brief must stay full in pm_context, got %q", out.DoingTasks[0].Brief)
-	}
-
 	// A short body passes through untouched.
 	task.Body = "short body"
 	storage.WriteTask(task)
@@ -653,6 +658,13 @@ func TestE2EContextBodyCapped(t *testing.T) {
 	mustUnmarshal(t, text, &out)
 	if out.DoingTasks[0].Body != "short body" {
 		t.Fatalf("short body must be untouched, got %q", out.DoingTasks[0].Body)
+	}
+
+	task.Meta.Brief = brief
+	storage.WriteTask(task)
+	text, _ = call(t, sess, "pm_context", map[string]any{"project": "test"})
+	if !strings.Contains(text, `"brief":"initial brief"`) || strings.Contains(text, "short body") {
+		t.Fatalf("with a brief the body is left out, got %s", text)
 	}
 }
 
@@ -1103,12 +1115,12 @@ func TestE2EContextRollupIsCompressed(t *testing.T) {
 	store, _ := setupMCPTestStore(t)
 	fatBrief := "**headline of the brief**\n" + strings.Repeat("padding line that must never reach pm_context\n", 60)
 
-	// An open tracker: children stay, briefs compress.
+	// An open tracker nobody is on: the next open child, briefs compress.
 	writeTaskFor(t, store, "t-10", "", storage.StatusDoing, fatBrief)
 	for i := 1; i <= 3; i++ {
 		writeTaskFor(t, store, fmt.Sprintf("t-10-%d", i), "t-10", storage.StatusTodo, fatBrief)
 	}
-	// A finished tracker: children collapse entirely.
+	// A finished tracker: counted in trackers_note, not listed.
 	writeTaskFor(t, store, "t-20", "", storage.StatusDone, fatBrief)
 	for i := 1; i <= 4; i++ {
 		writeTaskFor(t, store, fmt.Sprintf("t-20-%d", i), "t-20", storage.StatusDone, fatBrief)
@@ -1136,7 +1148,8 @@ func TestE2EContextRollupIsCompressed(t *testing.T) {
 				BriefLine string `json:"brief_line"`
 			} `json:"children"`
 		} `json:"trackers"`
-		FocusTasks []struct {
+		TrackersNote string `json:"trackers_note"`
+		FocusTasks   []struct {
 			ID    string `json:"id"`
 			Brief string `json:"brief"`
 		} `json:"focus_tasks"`
@@ -1160,15 +1173,11 @@ func TestE2EContextRollupIsCompressed(t *testing.T) {
 	}
 
 	open := out.Trackers[byID["t-10"]]
-	if len(open.Children) != 3 || open.ChildrenOmitted {
-		t.Errorf("open tracker: children=%d omitted=%v, want 3 and false", len(open.Children), open.ChildrenOmitted)
+	if len(open.Children) != 1 || open.Children[0].ID != "t-10-1" || open.Total != 3 {
+		t.Errorf("open tracker: children=%+v total=%d, want the next open one of 3", open.Children, open.Total)
 	}
-	done := out.Trackers[byID["t-20"]]
-	if len(done.Children) != 0 || !done.ChildrenOmitted {
-		t.Errorf("finished tracker: children=%d omitted=%v, want 0 and true", len(done.Children), done.ChildrenOmitted)
-	}
-	if done.Total != 4 {
-		t.Errorf("finished tracker Total = %d, want 4 (progress survives the collapse)", done.Total)
+	if _, listed := byID["t-20"]; listed || !strings.Contains(out.TrackersNote, "1 finished") {
+		t.Errorf("finished tracker listed=%v, note=%q, want it only counted", listed, out.TrackersNote)
 	}
 
 	if len(out.FocusTasks) != 1 || strings.Contains(out.FocusTasks[0].Brief, "\n") {

@@ -15,6 +15,9 @@ type TrackerChild struct {
 	Order     int    `json:"order"`
 	Branch    string `json:"branch,omitempty"`
 	BriefLine string `json:"brief_line,omitempty"`
+	// Updated is the child's raw edit stamp, for a consumer deciding which
+	// children to show; not part of the JSON shape.
+	Updated string `json:"-"`
 }
 
 // taskIDNum extracts the trailing integer from a task ID (e.g. "orbit-26" -> 26).
@@ -185,6 +188,7 @@ func BuildTrackers(tasks []*Task, extraTerminal ...TaskStatus) ([]Tracker, map[s
 				Order:     k.Meta.Order,
 				Branch:    k.Meta.Branch,
 				BriefLine: BriefLine(k.Meta.Brief),
+				Updated:   k.Meta.Updated,
 			})
 		}
 
