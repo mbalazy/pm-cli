@@ -41,6 +41,10 @@ func newShowCmd(store storage.TaskStore) *cobra.Command {
 				fmt.Fprintf(&header, "\n**Status since:** %s\n", storage.StampDate(task.Meta.StatusChanged))
 			}
 
+			if behind := task.SpecBehind(); behind != "" {
+				fmt.Fprintf(&header, "\n**Spec:** %s\n", behind)
+			}
+
 			if task.Meta.WaitingFor != "" {
 				fmt.Fprintf(&header, "\n**Waiting for:** %s\n", task.Meta.WaitingFor)
 			}

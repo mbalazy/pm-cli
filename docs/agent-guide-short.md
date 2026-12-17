@@ -13,11 +13,15 @@ Local task tracker for AI coding agents: tasks are markdown files with YAML fron
 - Links, stack, path, `group` or `archived` of a project change: `pm_update_project`.
 - Attach a session to a task: `pm_update_task` with `sessions: ["<uuid>"]` (`pm session-id` prints it inside `claude` only; another client shows its own session id).
 
-**Brief** (`brief`): the cold-start summary the next session gets, overwritten each time: Goal, Decisions (with rejected alternatives), Dead ends (what failed and why), Status, Files. Include PR numbers, branches and error messages. Save it at natural checkpoints, and before a session ends on a `doing` task, without asking.
+**One fact, one place**:
+- **Brief** (overwritten): the state now and the next step, ~1000 characters. Save it at checkpoints and before a session ends on a `doing` task, without asking.
+- **Spec** (`spec`, between `<!-- spec:start/end -->`, rewritten whole): what holds - scope, decisions with rejected alternatives, the user's vetoes verbatim, dead ends, open questions, AC. No history.
+- **Log** (`body_append`): one dated line that something happened, with a pointer. A decision goes into the Spec in the same call. Nothing changed = no write.
+- **A file**, linked: outputs, measurements, reports.
 
-**Body zones**: the Spec (between `<!-- spec:start/end -->`, the `spec` param) is current truth, rewritten whole. The Log (`body_append`) is append-only history. On a change, rewrite the Spec and append a one-line pointer to the Log.
+`spec_note` = the Log is newer than the Spec: the newest entry wins, rewrite the Spec first. When a receipt asks to shorten the Log: read `body: "full"`, fold what still holds into the Spec, pass `spec` with `archive_log: true`.
 
-**Working on a task**: read the brief and the Spec first, work on a feature branch, commit small and often, link each commit (`branch`, commit in `links`), open no PR until the user says so. A parent is a tracker: its rollup is generated, never kept by hand; children carry `parent` and move `todo -> doing -> merged|pushed -> done`.
+**Working on a task**: read the brief and the Spec first, work on a feature branch, commit small and often, link `branch` and the commits at checkpoints, open no PR until the user says so. A parent is a tracker: its rollup is generated, never kept by hand; children carry `parent` and move `todo -> doing -> merged|pushed -> done`.
 
 **Closing - a merged PR closes the task, everything else the user closes.** A PR merged into the base branch: save the final brief, move the task to `done` yourself and say so. A sub merged into an epic branch is not that event. A task with no PR: suggest done, never move it; on the user's "done", check the AC, save the final brief, then `pm_move_task`.
 

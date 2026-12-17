@@ -76,10 +76,10 @@ Per-field write rules are what make this survive many sessions:
 
 | Field | Write rule | Purpose |
 |---|---|---|
-| `brief` | overwrites | "where we left off", the next session's cold start |
+| `brief` | overwrites | the state now and the next step, the next session's cold start |
 | `ac` | overwrites | acceptance criteria; an agent treats them as a hard scope bound |
 | Spec zone | rewritten in place | the living document; answers get folded in, not appended |
-| Log zone | append-only | the audit trail; never rewritten |
+| Log zone | append-only | the audit trail, one line per event; never rewritten, its older part can move to `.log-archive/` |
 | `links` | merge-only | keys are never removed by an update |
 
 `ReadTask` refuses a `.md` with no frontmatter block; a directory scan skips an unreadable task with a warning on stderr, never silently (`internal/storage/task.go`).
@@ -98,6 +98,8 @@ Per-field write rules are what make this survive many sessions:
 | `branch` | string | git branch of the work |
 | `parent` | string | parent task id; makes this a subtask |
 | `tags` | list | replaced wholesale on update |
+| `spec_changed` | RFC3339 | the last time the Spec was rewritten through pm; empty = before the field existed, or never |
+| `log_since_spec` | int | Log entries appended after that; from 3 up every reader warns that the Spec may be out of date |
 | `brief` | string | cold-start summary, overwritten |
 | `ac` | string | acceptance criteria, overwritten |
 | `waiting_for` | string | who or what blocks the task; free text, never validated, never required (not even on `waiting`), never auto-cleared |
@@ -124,7 +126,7 @@ Every write re-validates `mode`, `epic_mode`, `finish_mode` and `runtime` (`Vali
 The body has two zones with opposite rules (`internal/storage/spec.go`):
 
 - **Spec** - everything between `<!-- spec:start -->` and `<!-- spec:end -->`. Current truth. `ApplySpec` replaces the whole block; resolved questions get folded in, not appended.
-- **Log** - everything outside the markers. Append-only history: session notes, worker run records.
+- **Log** - everything outside the markers. Append-only history: session notes, worker run records. `archive_log` on `pm_update_task` (together with `spec`) moves everything but its newest ~4000 characters to `<project>/.log-archive/<task-id>.md`, with the Spec that call replaced; deleting the task deletes that file.
 
 When the markers are absent and a spec is set for the first time, a new block is prepended and the existing body becomes the Log. The board renders the markers as visible headers.
 
