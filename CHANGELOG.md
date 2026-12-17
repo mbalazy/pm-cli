@@ -23,6 +23,9 @@ names every cut (the cockpit and `pm context` still get the full rollup).
 exact full id, `pm_move_task` takes `status` as well as `new_status`, and
 `pm_list_tasks` can list one tracker's subtasks with `parent`.
 
+The cockpit's event stream subscribes before it answers, so a change made the
+moment a page connects is no longer lost (0.75.1).
+
 ## 0.74.0 - 2026-12-12
 
 `pm_get_task` no longer returns a whole long Log by default: every field
