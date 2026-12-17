@@ -41,6 +41,12 @@ func (h *handler) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Connection", "keep-alive")
+	// Subscribed BEFORE the 200 goes out: a client that saw the stream open
+	// may trigger a change at once, and that event must find it listening.
+	// The baseline snapshot is taken here for the same reason.
+	changes, unsubscribe := h.bus.subscribe()
+	defer unsubscribe()
+	last := h.snapshots()
 	w.WriteHeader(http.StatusOK)
 	flusher.Flush()
 
@@ -49,13 +55,10 @@ func (h *handler) events(w http.ResponseWriter, r *http.Request) {
 		flusher.Flush()
 	}
 
-	last := h.snapshots()
 	poll := time.NewTicker(h.opts.PollInterval)
 	defer poll.Stop()
 	ping := time.NewTicker(h.opts.PingInterval)
 	defer ping.Stop()
-	changes, unsubscribe := h.bus.subscribe()
-	defer unsubscribe()
 	ctx := r.Context()
 	for {
 		select {
