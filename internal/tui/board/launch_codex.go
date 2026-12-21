@@ -84,12 +84,12 @@ func (m Model) launchProjectCodex(kind string) (tea.Model, tea.Cmd) {
 			shellCmd = fmt.Sprintf("cd %s && %s", shellQuote(projDir), shellCmd)
 		}
 		winName := codexWindowName(slug)
-		sess, err := tmuxNewWindow(winName, shellCmd)
+		sess, err := muxNewWindow(winName, shellCmd)
 		if err != nil {
-			m.toastMsg = "Codex tmux failed: " + err.Error()
+			m.toastMsg = "Codex " + muxName() + " failed: " + err.Error()
 			m.toastExpiry = time.Now().Add(15 * time.Second)
 		} else {
-			m.toastMsg = tmuxLaunchToast("Launched Codex in tmux", winName, sess)
+			m.toastMsg = tmuxLaunchToast("Launched Codex in "+muxName(), winName, sess)
 			m.toastExpiry = time.Now().Add(3 * time.Second)
 		}
 	}
@@ -167,12 +167,12 @@ func (m Model) launchCodex(kind string) (tea.Model, tea.Cmd) {
 	case "tmux":
 		shellCmd := withCd(codexInteractiveShellCommand(prompt, m.claudeMenuSkipPerms))
 		winName := codexWindowName(t.Meta.ID)
-		sess, err := tmuxNewWindow(winName, shellCmd)
+		sess, err := muxNewWindow(winName, shellCmd)
 		if err != nil {
-			m.toastMsg = "Codex tmux failed: " + err.Error()
+			m.toastMsg = "Codex " + muxName() + " failed: " + err.Error()
 			m.toastExpiry = time.Now().Add(15 * time.Second)
 		} else {
-			m.toastMsg = tmuxLaunchToast("Launched Codex in tmux", winName, sess)
+			m.toastMsg = tmuxLaunchToast("Launched Codex in "+muxName(), winName, sess)
 			m.toastExpiry = time.Now().Add(3 * time.Second)
 		}
 
@@ -207,12 +207,12 @@ func (m Model) launchCodex(kind string) (tea.Model, tea.Cmd) {
 			shellCmd = fmt.Sprintf("cd %s && %s", shellQuote(wtDir), interactiveCmd)
 		}
 		winName := codexWindowName(t.Meta.ID)
-		sess, err := tmuxNewWindow(winName, shellCmd)
+		sess, err := muxNewWindow(winName, shellCmd)
 		if err != nil {
-			m.toastMsg = "Codex worktree tmux failed: " + err.Error()
+			m.toastMsg = "Codex worktree " + muxName() + " failed: " + err.Error()
 			m.toastExpiry = time.Now().Add(15 * time.Second)
 		} else {
-			m.toastMsg = tmuxLaunchToast("Launched Codex worktree in tmux", winName, sess)
+			m.toastMsg = tmuxLaunchToast("Launched Codex worktree in "+muxName(), winName, sess)
 			m.toastExpiry = time.Now().Add(3 * time.Second)
 		}
 	}

@@ -66,7 +66,7 @@ func (m Model) executorItemHint(kind string) string {
 	case "here":
 		return "takes over this terminal"
 	case "tmux":
-		return "new tmux window"
+		return "new " + muxWindowLabel()
 	case "finish":
 		return "never touches a runtime · watch it with W"
 	case "finish-tmux":
@@ -119,7 +119,7 @@ func (m Model) executorToggleChips(compact bool) []execToggleChip {
 		note := ""
 		applies := kind == "finish-tmux"
 		if !m.menuHasKind("finish-tmux") {
-			note = "needs tmux - a detached acceptance never touches a runtime"
+			note = "needs tmux or Tern - a detached acceptance never touches a runtime"
 			applies = false
 		}
 		chips = append(chips, execToggleChip{

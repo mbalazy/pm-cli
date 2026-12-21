@@ -10,6 +10,13 @@ that line's history, with one catch: it does not diff merge commits, and
 Tags exist from v0.65.0 on, and versions promise each other nothing. The only
 promise is that your task files stay readable, because they are markdown.
 
+## 0.77.0 - 2026-12-21
+
+The board's new-window launches work in Tern: in a Tern pane every variant
+that opened a tmux window (a session, a worktree, a resume, a fork, an
+executor run, the acceptance that may drive the simulator) opens a named
+Tern tab in the board's own session instead.
+
 ## 0.76.0 - 2026-12-17
 
 A task says when its Spec can no longer be trusted: pm stamps each rewrite

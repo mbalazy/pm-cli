@@ -42,7 +42,7 @@ func llmItemHint(kind string) string {
 	case "here", "worktree", "resume", "fork":
 		return "takes over this terminal"
 	case "tmux", "worktree-tmux", "resume-tmux", "fork-tmux":
-		return "new tmux window"
+		return "new " + muxWindowLabel()
 	case "project":
 		return "the whole project as context, no task"
 	}

@@ -126,12 +126,12 @@ func (m Model) launchProjectClaude(kind string) (tea.Model, tea.Cmd) {
 		}
 		shellCmd := withCd(claudeShellCommand(claudeSessionArgs(sessionID, skipFlag, prompt)))
 		winName := fmt.Sprintf("cc:%s:%s", sessionID[:4], slug)
-		sess, err := tmuxNewWindow(winName, shellCmd)
+		sess, err := muxNewWindow(winName, shellCmd)
 		if err != nil {
-			m.toastMsg = "tmux failed: " + err.Error()
+			m.toastMsg = muxName() + " failed: " + err.Error()
 			m.toastExpiry = time.Now().Add(15 * time.Second)
 		} else {
-			m.toastMsg = tmuxLaunchToast("Launched in tmux", winName, sess)
+			m.toastMsg = tmuxLaunchToast("Launched in "+muxName(), winName, sess)
 			m.toastExpiry = time.Now().Add(3 * time.Second)
 		}
 	}
@@ -294,9 +294,9 @@ func runInTerminal(c *exec.Cmd, winName string) tea.Cmd {
 
 // runInTmuxWindow opens a tmux window running shellCmd and toasts the outcome.
 func (m *Model) runInTmuxWindow(winName, shellCmd, label string) {
-	sess, err := tmuxNewWindow(winName, shellCmd)
+	sess, err := muxNewWindow(winName, shellCmd)
 	if err != nil {
-		m.toastMsg = "tmux failed: " + err.Error()
+		m.toastMsg = muxName() + " failed: " + err.Error()
 		m.toastExpiry = time.Now().Add(15 * time.Second)
 	} else {
 		m.toastMsg = tmuxLaunchToast(label, winName, sess)
@@ -314,7 +314,7 @@ func (m *Model) launchClaudeNew(l claudeLaunch, inTmux bool) tea.Cmd {
 	args := claudeSessionArgs(sessionID, l.skipFlag, l.prompt)
 	winName := tmuxWindowName("cc", t.Meta.ID, sessionID)
 	if inTmux {
-		m.runInTmuxWindow(winName, l.withCd(claudeShellCommand(args)), "Launched in tmux")
+		m.runInTmuxWindow(winName, l.withCd(claudeShellCommand(args)), "Launched in "+muxName())
 		return nil
 	}
 	c := exec.Command("claude", args...)
@@ -350,7 +350,7 @@ func (m *Model) launchClaudeWorktree(l claudeLaunch, inTmux bool) tea.Cmd {
 		if l.projDir != "" {
 			shellCmd = fmt.Sprintf("cd %s && %s", shellQuote(l.projDir), inner)
 		}
-		m.runInTmuxWindow(winName, shellCmd, "Launched worktree in tmux")
+		m.runInTmuxWindow(winName, shellCmd, "Launched worktree in "+muxName())
 		return nil
 	}
 	var c *exec.Cmd
@@ -384,7 +384,7 @@ func (m *Model) launchClaudeResume(l claudeLaunch, inTmux bool) tea.Cmd {
 	args := claudeResumeArgs(sessionID, l.skipFlag)
 	winName := tmuxWindowName("cc", l.t.Meta.ID, sessionID)
 	if inTmux {
-		m.runInTmuxWindow(winName, l.withResumeCd(claudeShellCommand(args)), "Resumed in tmux")
+		m.runInTmuxWindow(winName, l.withResumeCd(claudeShellCommand(args)), "Resumed in "+muxName())
 		return nil
 	}
 	c := exec.Command("claude", args...)
@@ -405,7 +405,7 @@ func (m *Model) launchClaudeFork(l claudeLaunch, inTmux bool) tea.Cmd {
 	args := claudeForkArgs(parentID, newID, l.skipFlag)
 	winName := tmuxWindowName("cc", t.Meta.ID, newID)
 	if inTmux {
-		m.runInTmuxWindow(winName, l.withResumeCd(claudeShellCommand(args)), "Forked in tmux")
+		m.runInTmuxWindow(winName, l.withResumeCd(claudeShellCommand(args)), "Forked in "+muxName())
 		return nil
 	}
 	c := exec.Command("claude", args...)
