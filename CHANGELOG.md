@@ -21,6 +21,10 @@ the same call, because old entries hold decisions written nowhere else. The
 agent guide has one rule for what goes into the brief, the Spec, the Log and
 a linked file, with sizes.
 
+The cockpit's solo launcher asks for auto mode when the project's Claude
+config dir carries managed settings that disable bypass: the bypass flag was
+ignored there and the skill's preflight refused the shift (0.76.1).
+
 ## 0.75.0 - 2026-12-17
 
 What pm puts into a session, cut where the measurements pointed.

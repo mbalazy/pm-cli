@@ -313,10 +313,15 @@ func (in Input) Prompt() string {
 // buildArgv is the launcher rule plus the background flags, as one pure function:
 //
 //	--dangerously-skip-permissions --autocompact 400k --settings <bgIsolation>
+//	  (--permission-mode auto in place of the bypass flag when bypassOff)
 //	[--setting-sources user,local]   (askRules > 0)
 //	[--model <m>] --name <name> --bg "<prompt>"
-func buildArgv(in Input, askRules int, name string) []string {
-	args := []string{"--dangerously-skip-permissions", "--autocompact", "400k", "--settings", bgIsolationSettings}
+func buildArgv(in Input, askRules int, name string, bypassOff bool) []string {
+	mode := []string{"--dangerously-skip-permissions"}
+	if bypassOff {
+		mode = []string{"--permission-mode", "auto"}
+	}
+	args := append(mode, "--autocompact", "400k", "--settings", bgIsolationSettings)
 	if askRules > 0 {
 		args = append(args, "--setting-sources", "user,local")
 	}
@@ -325,6 +330,24 @@ func buildArgv(in Input, askRules int, name string) []string {
 	}
 	args = append(args, "--name", name, "--bg", in.Prompt())
 	return args
+}
+
+// BypassDisabled says whether the organization's managed settings, which
+// Claude Code caches in the config dir as remote-settings.json, disable bypass
+// mode. Claude Code then starts the session in auto mode without an error
+// whatever the flag says, and the skill's launch-check refuses a shift whose
+// argv still carries the bypass flag, so the launch has to ask for auto itself.
+func BypassDisabled(configDir string) bool {
+	data, err := os.ReadFile(filepath.Join(configDir, "remote-settings.json"))
+	if err != nil {
+		return false
+	}
+	var s struct {
+		Permissions struct {
+			DisableBypass string `json:"disableBypassPermissionsMode"`
+		} `json:"permissions"`
+	}
+	return json.Unmarshal(data, &s) == nil && s.Permissions.DisableBypass == "disable"
 }
 
 // askRules counts `permissions.ask` in the repo's shared settings (they
@@ -373,7 +396,11 @@ func (c *Controller) Plan(in Input) (*Plan, error) {
 		Name:      "solo-" + slug,
 		AskRules:  askRules(cwd),
 	}
-	p.Argv = buildArgv(in, p.AskRules, p.Name)
+	bypassOff := BypassDisabled(p.ConfigDir)
+	p.Argv = buildArgv(in, p.AskRules, p.Name, bypassOff)
+	if bypassOff {
+		p.Warnings = append(p.Warnings, fmt.Sprintf("managed settings in %s disable bypass - the shift runs in auto mode, which falls back to a prompt after three blocks in a row", p.ConfigDir))
+	}
 	exe, err := c.exe()
 	if err != nil {
 		p.Exe = "claude"

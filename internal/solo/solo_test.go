@@ -114,19 +114,22 @@ func TestPromptAndArgv(t *testing.T) {
 		name string
 		in   Input
 		ask  int
+		off  bool
 		want string
 	}{
-		{"minimal", Input{Queue: "app-7"}, 0,
+		{"minimal", Input{Queue: "app-7"}, 0, false,
 			`--dangerously-skip-permissions --autocompact 400k --settings {"worktree":{"bgIsolation":"none"}} --name solo-app --bg /solo app-7`},
-		{"every flag", Input{Queue: "app-7 app-8", Runtime: RuntimeOff, Base: "main", Model: "opus", Push: true, PR: true, MaxTasks: 2, MaxHours: 3}, 0,
+		{"every flag", Input{Queue: "app-7 app-8", Runtime: RuntimeOff, Base: "main", Model: "opus", Push: true, PR: true, MaxTasks: 2, MaxHours: 3}, 0, false,
 			`--dangerously-skip-permissions --autocompact 400k --settings {"worktree":{"bgIsolation":"none"}} --model opus --name solo-app --bg /solo app-7 app-8 --no-runtime --push --pr --max-tasks 2 --max-hours 3 --base main`},
-		{"ask rules add the setting sources", Input{Queue: "ACME-1234", Runtime: RuntimeSim}, 2,
+		{"ask rules add the setting sources", Input{Queue: "ACME-1234", Runtime: RuntimeSim}, 2, false,
 			`--dangerously-skip-permissions --autocompact 400k --settings {"worktree":{"bgIsolation":"none"}} --setting-sources user,local --name solo-app --bg /solo ACME-1234 --sim`},
-		{"web runtime", Input{Queue: "https://linear.app/x/issue/ACME-1"}, 0,
+		{"web runtime", Input{Queue: "https://linear.app/x/issue/ACME-1"}, 0, false,
 			`--dangerously-skip-permissions --autocompact 400k --settings {"worktree":{"bgIsolation":"none"}} --name solo-app --bg /solo https://linear.app/x/issue/ACME-1`},
+		{"managed settings disable bypass", Input{Queue: "app-7"}, 0, true,
+			`--permission-mode auto --autocompact 400k --settings {"worktree":{"bgIsolation":"none"}} --name solo-app --bg /solo app-7`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := strings.Join(buildArgv(tc.in, tc.ask, "solo-app"), " ")
+			got := strings.Join(buildArgv(tc.in, tc.ask, "solo-app", tc.off), " ")
 			if got != tc.want {
 				t.Fatalf("argv =\n %s\nwant\n %s", got, tc.want)
 			}
@@ -134,6 +137,30 @@ func TestPromptAndArgv(t *testing.T) {
 	}
 	if p := (Input{Queue: " app-1 ", Runtime: RuntimeWeb}).Prompt(); p != "/solo app-1 --web" {
 		t.Fatalf("prompt = %q", p)
+	}
+}
+
+func TestBypassDisabled(t *testing.T) {
+	for _, tc := range []struct {
+		name, file string
+		want       bool
+	}{
+		{"no file", "", false},
+		{"disabled", `{"permissions":{"disableBypassPermissionsMode":"disable"}}`, true},
+		{"other managed settings", `{"permissions":{"defaultMode":"auto"}}`, false},
+		{"garbage", `{not json`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.file != "" {
+				if err := os.WriteFile(filepath.Join(dir, "remote-settings.json"), []byte(tc.file), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := BypassDisabled(dir); got != tc.want {
+				t.Fatalf("BypassDisabled = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -199,6 +226,24 @@ func TestPlan(t *testing.T) {
 		}
 		if !hit {
 			t.Fatalf("expected the missing-skill warning naming the config dir and the skills repo, got %v", p.Warnings)
+		}
+	})
+
+	t.Run("a config dir whose managed settings disable bypass gets auto mode and a warning", func(t *testing.T) {
+		rs := filepath.Join(cfgDir, "remote-settings.json")
+		if err := os.WriteFile(rs, []byte(`{"permissions":{"disableBypassPermissionsMode":"disable"}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		defer os.Remove(rs)
+		p, err := c.Plan(Input{Project: "app", Queue: "app-7", Runtime: RuntimeOff, Base: "main"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Argv[0] != "--permission-mode" || p.Argv[1] != "auto" || strings.Contains(strings.Join(p.Argv, " "), "--dangerously-skip-permissions") {
+			t.Fatalf("argv = %v", p.Argv)
+		}
+		if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "disable bypass") {
+			t.Fatalf("warnings = %v", p.Warnings)
 		}
 	})
 
