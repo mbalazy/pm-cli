@@ -32,6 +32,13 @@ func TestReadShifts(t *testing.T) {
 	writeShift(t, dir, "2026-09-07-bbbb", "# night-shift bbbb\n## Status: closed 2026-09-07 19:20 (opened 17:55:39)\n## Queue\nsolo-2 · second · todo · x\nsolo-3 · third · doing\n", false)
 	writeShift(t, dir, "2026-09-09-cccc", "# solo cccc\n## Status: open\n## Queue\nsolo-4 · fourth · todo\n", false)
 
+	// Files the skill writes next to a state file are not shifts.
+	for _, sidecar := range []string{"2026-09-08-aaaa-details.md", "2026-09-08-aaaa-retro.md"} {
+		if err := os.WriteFile(filepath.Join(dir, ShiftDir, sidecar), []byte("# details\n\n## Queue\nsolo-9 · x · todo\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	shifts := ReadShifts(dir, "solo")
 	if len(shifts) != 3 {
 		t.Fatalf("shifts = %+v", shifts)

@@ -68,7 +68,7 @@ func ReadShifts(projectDir, slug string) []Shift {
 	var out []Shift
 	for _, e := range entries {
 		name := e.Name()
-		if e.IsDir() || !strings.HasSuffix(name, ".md") || strings.HasSuffix(name, "-report.md") {
+		if e.IsDir() || !strings.HasSuffix(name, ".md") || isShiftSidecar(name) {
 			continue
 		}
 		if sh, ok := parseShift(filepath.Join(dir, name), slug); ok {
@@ -83,6 +83,18 @@ func ReadShifts(projectDir, slug string) []Shift {
 		return out[i].ID < out[j].ID
 	})
 	return out
+}
+
+// isShiftSidecar reports a file the skill writes NEXT TO a state file. None
+// of them carries a "## Status" line, so read as a shift each one is an open
+// shift that never closes - and a queue of nothing in the attention list.
+func isShiftSidecar(name string) bool {
+	for _, suffix := range []string{"-report.md", "-details.md", "-retro.md"} {
+		if strings.HasSuffix(name, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 func parseShift(path, slug string) (Shift, bool) {
