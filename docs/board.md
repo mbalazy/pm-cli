@@ -138,7 +138,7 @@ The add flow (`a`) is a two-step prompt rather than an overlay: title, then id.
 | `$` | let the acceptance drive the simulator (`--sim`); accepted only when the tmux acceptance is on the menu | executor, tracker in tmux |
 | `@` | cycle the agent: claude, codex, executor (project scope: claude, codex) | menu |
 
-The tmux kinds exist only when the board itself runs under tmux (`$TMUX` set); then the tmux variant is the default cursor position. What each kind executes:
+The tmux kinds exist only when the board itself runs under tmux (`$TMUX` set) or in a Tern pane (`$TERN_PANE` set, with the `tern` binary named by `$TERN_EXE` or on `PATH`); then that variant is the default cursor position. Under Tern each of them opens a tab instead of a tmux window, in the session that holds the board's pane, through `tern new tab SESSION -- sh -c <command>`, and names it with `tern rename`; the menu calls the variant "Tern tab". tmux wins when both are set. What each kind executes:
 
 | agent | kind | key | executes |
 |---|---|---|---|

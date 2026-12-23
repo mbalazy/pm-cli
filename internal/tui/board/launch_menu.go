@@ -1,8 +1,6 @@
 package board
 
 import (
-	"os"
-
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/mbalazy/pm-cli/internal/storage"
@@ -84,7 +82,8 @@ func (m Model) menuHasKind(kind string) bool {
 }
 
 func (m *Model) rebuildClaudeMenuItems(t *storage.Task) {
-	inTmux := os.Getenv("TMUX") != ""
+	inTmux := muxKind() != muxNone
+	window := muxWindowLabel()
 	m.claudeMenuItems = nil
 	m.claudeMenuCursor = 0
 
@@ -95,7 +94,7 @@ func (m *Model) rebuildClaudeMenuItems(t *storage.Task) {
 	if m.projectScopeLaunch {
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"here", "here", "h"})
 		if inTmux {
-			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "tmux", "t"})
+			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "tmux", "t"})
 			m.claudeMenuCursor = 1
 		}
 		return
@@ -142,7 +141,7 @@ func (m *Model) rebuildClaudeMenuItems(t *storage.Task) {
 			claudeMenuItem{"background", "bg", "b"},
 			claudeMenuItem{"here", "here", "h"})
 		if inTmux {
-			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "tmux", "t"})
+			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "tmux", "t"})
 		}
 		if m.executorIsTracker {
 			// The acceptance of this tracker's run (`pm finish`): watch it
@@ -161,7 +160,7 @@ func (m *Model) rebuildClaudeMenuItems(t *storage.Task) {
 				// may carry --sim: a detached acceptance driving a slot's
 				// simulator would walk into whatever interactive session holds
 				// that slot's runtime (see resolveFinishSim).
-				m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"now, in a tmux window", "finish-tmux", "A"})
+				m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"now, in a " + window, "finish-tmux", "A"})
 			}
 		}
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"dry-run preview", "dry-run", "d"})
@@ -172,11 +171,11 @@ func (m *Model) rebuildClaudeMenuItems(t *storage.Task) {
 	if m.launchAgent == launchAgentCodex {
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"here", "here", "h"})
 		if inTmux {
-			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "tmux", "t"})
+			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "tmux", "t"})
 		}
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"here", "worktree", "w"})
 		if inTmux {
-			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "worktree-tmux", "W"})
+			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "worktree-tmux", "W"})
 		}
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"project scope", "project", "p"})
 		if inTmux {
@@ -189,7 +188,7 @@ func (m *Model) rebuildClaudeMenuItems(t *storage.Task) {
 		// Fork sub-menu: fork from selected session
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"here", "fork", "h"})
 		if inTmux {
-			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "fork-tmux", "t"})
+			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "fork-tmux", "t"})
 			m.claudeMenuCursor = 1 // default to tmux
 		}
 		return
@@ -200,25 +199,25 @@ func (m *Model) rebuildClaudeMenuItems(t *storage.Task) {
 		// Resume sub-menu: only show resume options
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"here", "resume", "h"})
 		if inTmux {
-			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "resume-tmux", "t"})
+			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "resume-tmux", "t"})
 			m.claudeMenuCursor = 1 // default to tmux
 		}
 	} else {
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"here", "here", "h"})
 		if inTmux {
-			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "tmux", "t"})
+			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "tmux", "t"})
 		}
 		// The worktree pair comes BEFORE resume now: the groups are ordered by
 		// how far a launch is from the checkout you are standing in, and resume
 		// is the one whose group header carries a session id worth reading last.
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"here", "worktree", "w"})
 		if inTmux {
-			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "worktree-tmux", "W"})
+			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "worktree-tmux", "W"})
 		}
 		if hasSession {
 			m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"here", "resume", "r"})
 			if inTmux {
-				m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"tmux window", "resume-tmux", "R"})
+				m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{window, "resume-tmux", "R"})
 			}
 		}
 		m.claudeMenuItems = append(m.claudeMenuItems, claudeMenuItem{"project scope", "project", "p"})

@@ -376,12 +376,12 @@ func (m Model) launchExecutor(kind string) (tea.Model, tea.Cmd) {
 		// One branch for both: a tmux launch differs only in the argv, which was
 		// built above. This is also the ONLY path an acceptance may run the
 		// simulator on - see resolveFinishSim.
-		sess, err := tmuxNewWindow(winName, pmShellCommand(projDir, args)+execPauseAlways)
+		sess, err := muxNewWindow(winName, pmShellCommand(projDir, args)+execPauseAlways)
 		if err != nil {
-			m.toastMsg = "executor tmux failed: " + err.Error()
+			m.toastMsg = "executor " + muxName() + " failed: " + err.Error()
 			m.toastExpiry = time.Now().Add(15 * time.Second)
 		} else {
-			m.toastMsg = tmuxLaunchToast("Launched "+args[0]+" in tmux", winName, sess)
+			m.toastMsg = tmuxLaunchToast("Launched "+args[0]+" in "+muxName(), winName, sess)
 			m.toastExpiry = time.Now().Add(3 * time.Second)
 			if warn != "" {
 				m.toastMsg = warn + " - " + m.toastMsg

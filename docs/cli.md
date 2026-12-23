@@ -403,6 +403,7 @@ Read by pm:
 | `CLAUDE_CODE_SESSION_ID` | the authoritative session id for `pm session-id` |
 | `CLAUDE_CONFIG_DIR` | an alternate Claude config dir; the session-file fallback looks there |
 | `TMUX` | board only: whether the tmux launch variants are offered |
+| `TERN_PANE`, `TERN_EXE` | board only: offer the same variants as Tern tabs when `TMUX` is unset; `TERN_EXE` names the `tern` binary |
 | `GH_TOKEN` | passed to `gh` by the change feed and the review flow when set |
 
 Set by pm on the processes it spawns:
@@ -428,6 +429,7 @@ Stripped from every worker: `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`. A wo
 | `ps` | `pm session-id`'s process-tree walk |
 | `$EDITOR` | `pm edit`, `pm projects edit` |
 | `tmux` | board launches only |
+| `tern` | board launches only, in a Tern pane |
 | `codex` | the board's third launch agent |
 | `pm` itself | `pm run-epic --then-finish` re-execs `pm finish <tracker> --project <slug> --no-sim` detached |
 

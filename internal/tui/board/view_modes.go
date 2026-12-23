@@ -122,6 +122,32 @@ func (m Model) viewArchive() string {
 	return m.applyToast(sb.String())
 }
 
+// pickerWindow cuts the picker's list to height lines around the cursor and
+// reports how many projects are left out above and below. A list that does not
+// fit gets one line less, reserved for the caller's "more below" indicator. The
+// window is derived from the cursor alone, so filtering, hiding and reordering
+// have no scroll offset to keep in step.
+func pickerWindow(lines []string, itemLines []int, cursor, height int) (window []string, above, below int) {
+	if len(lines) <= height {
+		return lines, 0, 0
+	}
+	height--
+	cursorLine := 0
+	if cursor < len(itemLines) {
+		cursorLine = itemLines[cursor]
+	}
+	start := max(0, min(cursorLine-height/2, len(lines)-height))
+	end := start + height
+	for _, l := range itemLines {
+		if l < start {
+			above++
+		} else if l >= end {
+			below++
+		}
+	}
+	return lines[start:end], above, below
+}
+
 func (m Model) viewProjectPicker() string {
 	title := lipgloss.NewStyle().Bold(true).Foreground(highlight).Render("Projects")
 	dimStyle := lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#A49FA5", Dark: "#777777"})
@@ -133,8 +159,7 @@ func (m Model) viewProjectPicker() string {
 
 	// --- LEFT PANEL: project list ---
 	var leftLines []string
-	leftLines = append(leftLines, title)
-	leftLines = append(leftLines, "")
+	itemLines := make([]int, 0, len(items)) // line index of each project; the hidden separator takes lines too
 
 	lastWasVisible := true
 	for i, item := range items {
@@ -158,6 +183,7 @@ func (m Model) viewProjectPicker() string {
 		label := truncateWidth(item.name, maxName)
 
 		line := style.Render(prefix+label) + dimStyle.Render(count)
+		itemLines = append(itemLines, len(leftLines))
 		leftLines = append(leftLines, line)
 		if !item.hidden {
 			lastWasVisible = true
@@ -246,12 +272,18 @@ func (m Model) viewProjectPicker() string {
 	}
 
 	// --- COMBINE PANELS ---
-	// fixed content height (excluding footer)
+	// Fixed content height (excluding footer), less on a terminal too short for
+	// it: the box adds 6 lines (border, padding, blank + footer).
 	const panelHeight = 20
-	maxH := panelHeight
-	// truncate if too many lines
-	if len(leftLines) > maxH {
-		leftLines = leftLines[:maxH]
+	maxH := max(5, min(panelHeight, m.height-6))
+	list, above, below := pickerWindow(leftLines, itemLines, m.pickerCursor, maxH-2)
+	aboveLine := ""
+	if above > 0 {
+		aboveLine = helpStyle.Render(fmt.Sprintf("  ▲ %d more", above))
+	}
+	leftLines = append([]string{title, aboveLine}, list...)
+	if below > 0 {
+		leftLines = append(leftLines, helpStyle.Render(fmt.Sprintf("  ▼ %d more", below)))
 	}
 	if len(rightLines) > maxH {
 		rightLines = rightLines[:maxH]
