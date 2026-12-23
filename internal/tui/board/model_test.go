@@ -700,7 +700,7 @@ func TestTmuxWindowName(t *testing.T) {
 	tests := []struct {
 		prefix, taskID, sessionID, want string
 	}{
-		{"cc", "protem-12", "a1b2c3d4-xxxx-yyyy", "cc:a1b2:protem-12"},
+		{"cc", "orbit-12", "a1b2c3d4-xxxx-yyyy", "cc:a1b2:orbit-12"},
 		{"wt", "proj-5", "deadbeef-1234", "wt:dead:proj-5"},
 		{"cc", "t-1", "ab", "cc:ab:t-1"},     // short session
 		{"cc", "t-1", "abcd", "cc:abcd:t-1"}, // exactly 4

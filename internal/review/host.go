@@ -72,8 +72,8 @@ var (
 			"Bash(gh api *--field*)", "Bash(gh api *--raw-field*)", "Bash(gh api *--input*)",
 		},
 	}
-	// GitLab: the project path nests groups (hwis-tft-group/poland-mvp-lending/
-	// flash-lending-poc), which is why a PR carries one Path and not an owner
+	// GitLab: the project path nests groups (acme-group/acme-team/
+	// acme-api), which is why a PR carries one Path and not an owner
 	// and a repo, and the URL puts `/-/` between the path and the unit.
 	GitLab = &Host{
 		Name: HostGitLab, Display: "GitLab", Domain: "gitlab.com",

@@ -76,12 +76,12 @@ func TestGroupSlug(t *testing.T) {
 }
 
 func TestValidateGroup(t *testing.T) {
-	for _, ok := range []string{"", "acme", "little-engine", "a.b_c9"} {
+	for _, ok := range []string{"", "acme", "acme-zap", "a.b_c9"} {
 		if err := ValidateGroup(ok); err != nil {
 			t.Errorf("%q rejected: %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"Acme", "little engine", "../x", "-x", "a/b"} {
+	for _, bad := range []string{"Acme", "acme zap", "../x", "-x", "a/b"} {
 		if err := ValidateGroup(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
